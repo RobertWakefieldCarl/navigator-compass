@@ -16,7 +16,7 @@ design in plain language, for a reader who was not in the build.
 
 ## Facts come from files, narrative from content
 
-`scripts/build-overview.js` splits the document in two, so the facts cannot
+`build-overview.js` splits the document in two, so the facts cannot
 drift from the build:
 
 | Read from the run's files | Written by you in `overview/content.json` |
@@ -41,7 +41,7 @@ no `_meta.cca_bound` or a CCA field sits in no group.
 2. **Scaffold** the content file:
 
    ```bash
-   node scripts/build-overview.js --navigator .ava-lifecycle/<slug> --scaffold
+   node SKILL_DIR/build-overview.js --navigator LIFECYCLE_DIR/<slug> --scaffold
    ```
 
    It pre-fills assistant titles, taglines and tool lines from the design
@@ -61,7 +61,7 @@ no `_meta.cca_bound` or a CCA field sits in no group.
 4. **Build** and fix whatever it refuses:
 
    ```bash
-   node scripts/build-overview.js --navigator .ava-lifecycle/<slug>
+   node SKILL_DIR/build-overview.js --navigator LIFECYCLE_DIR/<slug>
    ```
 
    Output goes to `content.out` (relative to the workspace), else

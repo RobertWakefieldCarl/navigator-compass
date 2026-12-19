@@ -5,20 +5,19 @@ approval, and build the two flows.
 
 **`ava-navigator` remains the source of truth** for the draft schema, the live
 checks, the preview loop, failure handling and the CCA-to-AVA binding rules.
-Read its reference files rather than working from memory:
+Read these **ava-navigator** reference files rather than working from memory:
 
-- `ava-navigator/references/draft-lifecycle.md` — draft shape, the full table
-  of live checks, preview failures, the build sequence, reporting.
-- `ava-navigator/references/cca-configuration.md` — schema choice, binding
-  rules, `postCreateAction`.
-- `ava-navigator/references/cca-ava-binding.md` — what a binding must satisfy.
+- `draft-lifecycle.md` — draft shape, the full table of live checks, preview
+  failures, the build sequence, reporting.
+- `cca-configuration.md` — schema choice, binding rules, `postCreateAction`.
+- `cca-ava-binding.md` — what a binding must satisfy.
 
 This file covers only what Navigator Compass adds on top.
 
 ## Where the draft lives
 
 ```
-<workspace>/.ava-lifecycle/<navigator-slug>/<version>.json
+LIFECYCLE_DIR/<navigator-slug>/<version>.json
 ```
 
 `<version>` is the last **published** version plus one, starting at 1. List the
@@ -99,7 +98,7 @@ than working around it. The most common causes, in order: a description under
    version of the AVA to production, locking the version contract and routing
    live traffic to it. Require a separate explicit yes. The server never asks
    again. When the Navigator routes to wrapper bot flows, or Start Context was
-   already bound with `scripts/bind-start-context.js`, use `skip`: there is
+   already bound with `bind-start-context.js`, use `skip`: there is
    nothing left for the server to bind.
 4. **Confirm the file.** Edit only `_meta.status` from `draft` to `confirmed`.
    Change nothing else, and never do this before this step.

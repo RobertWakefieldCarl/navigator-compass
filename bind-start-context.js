@@ -23,7 +23,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { parseArgs, makeClient, sleep } = require('./lib/gc.js');
+const { parseArgs, makeClient, sleep } = require('./gc.js');
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.plan) {

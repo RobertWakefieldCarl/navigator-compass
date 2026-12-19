@@ -11,7 +11,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { parseArgs } = require('./lib/gc.js');
+const { parseArgs } = require('./gc.js');
 
 const LEGAL = 'Genesys does not provide legal or compliance advice.';
 

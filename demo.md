@@ -53,7 +53,7 @@ Record each journey as its own Cicero session against that journey's destination
 AVA, then stitch them into **one** `ava-poc-demo` recording: a `navigator` block
 with one `routes` entry per journey, `role: "navigator"` turns at the start of
 each call, a `role: "system"` separator ("Call 2 · …") between calls, `speaker`
-on every agent turn and an `avas` list. See `ava-poc-demo/references/navigator.md`.
+on every agent turn and an `avas` list. See the **ava-poc-demo** `navigator.md` reference.
 
 1. **Author only the flow's configured words for the Navigator.** Read the
    greeting from the bot flow's latest configuration. The Agentic Ask for

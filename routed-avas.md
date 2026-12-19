@@ -17,7 +17,7 @@ names the failure it prevents; all of them happened on a real run.
 
 ## Binding the schema to Start Context
 
-`scripts/bind-start-context.js --plan <bind-plan.json>` does this for N AVAs from one mapping.
+`bind-start-context.js --plan <bind-plan.json>` does this for N AVAs from one mapping.
 It is a dry run unless `--apply` is passed, refuses any AVA that already has a ProductionReady
 version, validates property names, writes results after every AVA, and resumes from a
 half-finished Draft instead of creating another version. The plan shape is in the script header.
@@ -32,7 +32,7 @@ Rules the API enforces, which the script checks first:
 - **Merge into existing InputData.** An AVA may already have properties a bot flow sets (a
   `caller_mobile` for a text link). Append, and scope the confirm-before-use instruction to the
   new fields so it cannot block the existing ones.
-- Read the version from the agent record's `latestSavedVersion`; `GET .../versions` returns 405.
+- Read the version from the agent record's `latestSavedVersion`; `GET …/versions` returns 405.
 - `create_version` with `"definition": "$file:…"` fails ("Input should be a valid dictionary"),
   because `$file:` substitution yields a string. Large definitions go through a script.
 

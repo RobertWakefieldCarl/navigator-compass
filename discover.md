@@ -17,10 +17,10 @@ say they want nothing else considered — and say that you are skipping it.
 re-implement an inventory.
 
 ```bash
-node "<SkillDir>/scripts/gc-routing-optimization.js" preflight   --out-dir ".gc-optimization/<slug>"
-node "<SkillDir>/scripts/gc-routing-optimization.js" inventory   --out-dir ".gc-optimization/<slug>"
-node "<SkillDir>/scripts/gc-routing-optimization.js" export-flows --out-dir ".gc-optimization/<slug>" --types INBOUNDCALL,BOT
-node "<SkillDir>/scripts/gc-routing-optimization.js" analyze     --dir ".gc-optimization/<slug>"
+node "<gc-routing-optimization dir>/scripts/gc-routing-optimization.js" preflight   --out-dir ".gc-optimization/<slug>"
+node "<gc-routing-optimization dir>/scripts/gc-routing-optimization.js" inventory   --out-dir ".gc-optimization/<slug>"
+node "<gc-routing-optimization dir>/scripts/gc-routing-optimization.js" export-flows --out-dir ".gc-optimization/<slug>" --types INBOUNDCALL,BOT
+node "<gc-routing-optimization dir>/scripts/gc-routing-optimization.js" analyze     --dir ".gc-optimization/<slug>"
 ```
 
 Preflight reports missing permissions as warnings. Pass them on and name the
@@ -48,8 +48,8 @@ For one specific flow the user cares about, `gc-callflow-test` goes deeper —
 it fetches the flow and its children, lints it, and simulates scenarios:
 
 ```bash
-node "<SkillDir>/gc-callflow-test.js" fetch   --flow-id <uuid> --depth 3
-node "<SkillDir>/gc-callflow-test.js" inspect --dir .flow-lifecycle/<slug>/
+node "<gc-callflow-test dir>/gc-callflow-test.js" fetch   --flow-id <uuid> --depth 3
+node "<gc-callflow-test dir>/gc-callflow-test.js" inspect --dir .flow-lifecycle/<slug>/
 ```
 
 Use it when the question is "what does this flow actually do", not "what exists
@@ -102,7 +102,7 @@ If `analyze` produced a `navigator-plan.json`, `gc-routing-optimization` can
 turn it straight into draft files:
 
 ```bash
-node "<SkillDir>/scripts/gc-routing-optimization.js" navigator-drafts --dir ".gc-optimization/<slug>"
+node "<gc-routing-optimization dir>/scripts/gc-routing-optimization.js" navigator-drafts --dir ".gc-optimization/<slug>"
 ```
 
 Treat that output as a **starting proposal**, never as a finished draft. It is
@@ -115,7 +115,7 @@ descriptions and example phrases still have to go through
 Give the detailed report path and let the user open it:
 
 ```bash
-node "<SkillDir>/scripts/gc-routing-optimization.js" detailed-report --dir ".gc-optimization/<slug>"
+node "<gc-routing-optimization dir>/scripts/gc-routing-optimization.js" detailed-report --dir ".gc-optimization/<slug>"
 ```
 
 Lead with the destination shortlist, since that is what the next mode needs.

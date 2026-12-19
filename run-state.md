@@ -5,7 +5,7 @@ without being re-asked anything. It sits beside the draft so everything about
 one Navigator is in one directory:
 
 ```
-<workspace>/.ava-lifecycle/<navigator-slug>/compass.json
+LIFECYCLE_DIR/<navigator-slug>/compass.json
 ```
 
 ## Reading it first

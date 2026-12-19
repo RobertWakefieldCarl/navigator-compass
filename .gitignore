@@ -9,3 +9,6 @@ node_modules/
 
 # Run output belongs in the workspace's .ava-lifecycle folder, not in the skill.
 .ava-lifecycle/
+
+# Arena packages are built into dist/ by package-arena-skill.ps1; they ship separately.
+dist/

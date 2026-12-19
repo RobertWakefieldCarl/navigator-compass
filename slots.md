@@ -49,7 +49,7 @@ list_resources(resource_type="cca_schema", fetch_all=true)
 Create one only when the user **explicitly authorizes it** after seeing the
 title, the description and every field. Then:
 
-1. Write a spec and run `scripts/build-cca-schema.js --spec <spec.json>` without
+1. Write a spec and run `build-cca-schema.js --spec <spec.json>` without
    `--create`. It enforces the API's rules: schema and field descriptions at most
    200 characters, a `maximum` on every `number` (the API rejects one without it)
    and `integer`, and no `date` fields (a date attribute cannot bind to an AVA
@@ -125,7 +125,7 @@ What to do:
 **Recommended default for a schema you create:** write every field description
 as caller-stated and unverified ("True only when the caller says…; caller-stated,
 unverified"), and give every AVA that binds the schema a confirm-before-use
-instruction (`scripts/bind-start-context.js` adds it). Flag booleans, amounts,
+instruction (`bind-start-context.js` adds it). Flag booleans, amounts,
 case numbers and "calling for" fields explicitly; a "calling for" value is never
 an authorization.
 

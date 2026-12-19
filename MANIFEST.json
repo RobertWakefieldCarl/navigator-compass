@@ -1,0 +1,63 @@
+{
+  "name": "navigator-compass",
+  "version": "1.3.0",
+  "description": "End-to-end lifecycle for a Genesys Cloud Navigator front door: discover, source intents, design CCA slots, build, interrogate, tune routed AVAs, diagnose, demo and write an HTML overview.",
+  "license": "Internal redistribution; not an official Genesys release.",
+  "requires": {
+    "skills": ["ava-navigator"],
+    "tools": [
+      "Node.js 22+",
+      "user-ava-harness MCP with Genesys Cloud OAuth client credentials",
+      "Python 3.9+ (interrogate mode)",
+      "Playwright, ffmpeg and a speech-engine key (demo mode)"
+    ],
+    "optional": [
+      "ava-navigator-interrogator",
+      "ava-poc-demo",
+      "gc-routing-optimization",
+      "gc-callflow-test",
+      "ava-bot-flow-builder",
+      "ava-wrap-up-codes",
+      "gc-wrapup-codes",
+      "ava-knowledge",
+      "axl-kb-v2-import",
+      "aux-ava-empathy-battery",
+      "ava-comfort-tuning",
+      "ava-voice-humanizer",
+      "ava-knowledge-gaps",
+      "ava-critique"
+    ]
+  },
+  "install": {
+    "target": "skills folder named navigator-compass under your IDE base",
+    "scripts": {
+      "windows": "install.ps1",
+      "unix": "install.sh"
+    }
+  },
+  "files": [
+    "SKILL.md",
+    "README.md",
+    "MANIFEST.json",
+    "install.ps1",
+    "install.sh",
+    "discover.md",
+    "intent-sources.md",
+    "slots.md",
+    "design-build.md",
+    "interrogate.md",
+    "tune.md",
+    "diagnose.md",
+    "demo.md",
+    "overview.md",
+    "routed-avas.md",
+    "run-state.md",
+    "build-cca-schema.js",
+    "bind-start-context.js",
+    "build-overview.js",
+    "gc.js",
+    "genesys-client.js",
+    "mcp-credentials.js",
+    "regions.js"
+  ]
+}
