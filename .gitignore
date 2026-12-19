@@ -1,0 +1,11 @@
+# Credentials come from the Cursor MCP config at run time; nothing secret belongs in the repo.
+*.key
+*.pem
+.env
+.env.*
+secrets/
+
+node_modules/
+
+# Run output belongs in the workspace's .ava-lifecycle folder, not in the skill.
+.ava-lifecycle/
