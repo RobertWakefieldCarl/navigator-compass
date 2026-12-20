@@ -10,9 +10,16 @@ source of truth for its own work.
 | 2. Comfort | `ava-comfort-tuning` | One version per AVA |
 | 3. Voice | `ava-voice-humanizer` | One version per AVA |
 | 4. Readiness | [routed-avas.md](routed-avas.md) checks | Fixes only |
+| 5. Repin | `navigator-flow.js` | One Navigator version, only when it calls AVAs directly |
 
 Run them **in that order, one version per AVA per step**. Wrappers bind the latest published
 version, so re-run the wrapper `verify` once after the last publish rather than after each.
+
+**A Navigator that calls an AVA directly pins the version it was built with.** Every publish in
+this mode is invisible to its callers until the Navigator is repinned. After the last AVA
+publish, run `navigator-flow.js pins --flow <navigator> --write-ops repin-ops.json`, then patch
+and publish with approval ([routed-avas.md](routed-avas.md#repinning-direct-ava-routes)).
+`audit-navigator.js` fails a pin that is behind.
 
 ## Before starting
 
@@ -74,5 +81,6 @@ Every publish loop in this mode must survive HTTP 429 and record per AVA:
 Record each AVA's version path (for example 10 → comfort 11 → voice 12 → crisis-safe 13) in
 `compass.json` under `tuning`, and each AVA's latest empathy result under `modes.tune.empathy` as
 `{version, run, verdict, passed, total, note}` read from its scorecard, not as a sentence
-([run-state.md](run-state.md)). Report every autopilot fix made to an AVA, and list knowledge gaps
-for `ava-knowledge-gaps`. Then offer [demo.md](demo.md).
+([run-state.md](run-state.md)). Report every autopilot fix made to an AVA, any repin, and list
+knowledge gaps for `ava-knowledge-gaps` (adding answers follows [knowledge.md](knowledge.md)).
+Then offer [demo.md](demo.md).

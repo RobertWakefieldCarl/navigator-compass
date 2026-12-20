@@ -31,6 +31,15 @@ Stop and report if preflight says the connected org differs from an existing
 `inventory.json` in that directory. That means the user is pointed at a
 different org than they think.
 
+Inventory the org's knowledge too, so `intents` and `build` start from what
+exists rather than creating a duplicate:
+
+```bash
+node SKILL_DIR/knowledge-inventory.js --match "<brand>,<topic>" --navigator LIFECYCLE_DIR/<slug>
+```
+
+See [knowledge.md](knowledge.md) for what to offer from it.
+
 ## Step 2: Read today's routing
 
 From `analyze`, pull out the things that decide a Navigator's shape:

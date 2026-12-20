@@ -5,19 +5,18 @@ description: >-
   front door made of one Agentic Ask for Intent bot flow and the inbound call
   flow that calls it. Inventories the org's call flows, bot flows, Guides, AVAs
   and queues; sources intents from assets, an existing bot flow, a requirements
-  document or the company website; designs CCA slots and post-intent
-  disambiguation; binds Start Context on every routed AVA; previews and builds
-  the Navigator; stress-tests its intents with blind sub-agent classification;
-  tunes empathy, comfort and voice on the routed AVAs; audits a live Navigator;
-  and produces an end-to-end demo and a self-contained HTML overview. Every
-  mode resumes from one run-state file. Requires the user-ava-harness MCP
-  connected to the target org, Node.js 22+, and published routing
-  destinations. Use when the user mentions Navigator Compass, wants to stand
-  up, revise or audit a Navigator, front door or intent router, or asks which
+  document or the company website; designs CCA slots; binds Start Context on
+  every routed AVA; reuses or builds knowledge; previews and builds the
+  Navigator; stress-tests its intents with blind sub-agent classification;
+  edits, audits and monitors a live Navigator; tunes the routed AVAs; produces
+  an end-to-end demo and an HTML overview; and tears a run down. Every mode
+  resumes from one run-state file. Requires the user-ava-harness MCP and
+  published routing destinations. Use when
+  the user mentions Navigator Compass, wants to stand up, revise, audit,
+  monitor or remove a Navigator, front door or intent router, or asks which
   flows and assets a Navigator should route to.
-disable-model-invocation: true
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 compatibility: >-
   user-ava-harness MCP with Genesys Cloud client credentials and AVA_HABITAT.
   Node.js 22+ for the bundled scripts. Python 3.9+ for interrogate. Playwright,
@@ -57,7 +56,11 @@ building, interrogation, tuning, demos) rather than reimplementing it, and
 - **Discovery** of what the org routes today and what the Navigator should route to.
 - **Intent sourcing** from assets, an existing bot flow, a document or a website.
 - **Slot design** with Conversation Custom Attributes (CCA) and the Start Context binding behind it.
-- **Diagnosis** of a Navigator that is already live.
+- **Knowledge choice**: the org's existing knowledge first, then reuse, extend or create ([knowledge.md](knowledge.md)).
+- **Escalation**: wrappers, a queue and wrap-up codes, so a caller who needs a person reaches one.
+- **Changes to a published Navigator** through its configuration, with a diff, a gate and a rollback file.
+- **Audit, diagnosis and monitoring** of a Navigator that is already live.
+- **Teardown** of what a run created, from a ledger.
 - **Run state** in one `compass.json`, so a user can stop after any mode and resume later.
 
 ## Prerequisites
@@ -90,11 +93,13 @@ discovering it halfway through a build.
 | `intents` | At least one source: confirmed destinations, an existing intent bot flow, a requirements document, or the company website |
 | `slots` | An existing CCA schema, or the user's explicit approval to create one (it can never be deleted) |
 | `design`, `build` | The Navigator `name` and `language`; at least one published destination (an AVA with a ProductionReady version, a published Guide, or a published voice `BOT` flow); a live TTS voice for the language, or no inbound call flow is built |
-| `interrogate` | A built Navigator; Python 3.9+ for the interrogator's scoring scripts |
+| `interrogate` | An approved draft or a built Navigator; Python 3.9+ for the interrogator's scoring scripts |
 | `tune` | Published routed AVAs and Cicero access through the harness |
 | `diagnose` | The live Navigator's bot flow id (or name) and a description of the symptom callers hear |
+| `monitor` | A live Navigator that has taken calls; analytics read access |
 | `demo` | Everything `ava-poc-demo` needs (Playwright, ffmpeg, a speech-engine key) and routed AVAs with good mock data |
 | `overview` | A completed `build`; runs offline from the run's files, no org access |
+| `teardown` | A `compass.json` with a created ledger, or inferred items the user confirms; delete rights on what is removed |
 
 ## Pick a mode first
 
@@ -106,18 +111,21 @@ Offer exactly these, in this order, with the one-line summaries below:
 | `discover` | Inventory the org's call flows, bot flows, Guides, AVAs and queues; map today's routing; shortlist routing destinations | [discover.md](discover.md) |
 | `intents` | Source the intent list from assets, an existing bot flow, a document, or the company website | [intent-sources.md](intent-sources.md) |
 | `slots` | Design CCA-backed slots and post-intent disambiguation; emit the Architect build sheet | [slots.md](slots.md) |
-| `design` | Assemble the draft and preview it | [design-build.md](design-build.md) |
-| `build` | Confirm the draft and build the two flows | [design-build.md](design-build.md) |
-| `interrogate` | Stress-test the intent design and report accuracy | [interrogate.md](interrogate.md) |
-| `tune` | Run empathy, comfort and voice tuning across every routed AVA, then the readiness checks | [tune.md](tune.md) |
-| `diagnose` | Audit a Navigator that is already built and live | [diagnose.md](diagnose.md) |
-| `demo` | Produce the end-to-end demo: page, call video, digital replay video, transcript, bundle | [demo.md](demo.md) |
+| `design` | Assemble the draft, decide escalation, and preview it | [design-build.md](design-build.md) |
+| `interrogate` | Stress-test the intent design and report accuracy, on the draft before build or on the live Navigator | [interrogate.md](interrogate.md) |
+| `build` | Confirm the draft, build the two flows, audit them; or change a published Navigator in place | [design-build.md](design-build.md) |
+| `tune` | Run empathy, comfort and voice tuning across every routed AVA, repin the Navigator, then the readiness checks | [tune.md](tune.md) |
+| `diagnose` | Audit a Navigator that is already built and live, and fix what the audit finds | [diagnose.md](diagnose.md) |
+| `monitor` | Read what real calls did: outcomes, intents picked, unmatched caller words, wrapper follow-through | [monitor.md](monitor.md) |
+| `demo` | Produce the end-to-end demo: page, call video, digital replay video, transcript, bundle, mock data sheet | [demo.md](demo.md) |
 | `overview` | Write one clean, self-contained HTML document of everything the Navigator and its assistants do | [overview.md](overview.md) |
-| `full` | `discover` → `intents` → `slots` → `design` → `build` → `interrogate` → `tune` → `demo` → `overview` | all of the above |
+| `teardown` | Remove what the run created, with a dry-run plan first | [teardown.md](teardown.md) |
+| `full` | `discover` → `intents` → `slots` → `design` → `interrogate` (draft) → `build` → `tune` → `demo` → `overview` | all of the above |
 
-What every routed AVA needs (Start Context binding, wrappers, readiness checks)
-is in [routed-avas.md](routed-avas.md); `slots`, `build` and `tune`
-all use it.
+What every routed AVA needs (Start Context binding, wrappers, escalation,
+readiness checks) is in [routed-avas.md](routed-avas.md); `slots`, `build` and
+`tune` all use it. Knowledge, wherever a mode needs it, follows
+[knowledge.md](knowledge.md).
 
 Modes compose through one shared state file, so a user can stop after any mode
 and resume later. Read [run-state.md](run-state.md) before the first
@@ -146,16 +154,26 @@ These hold in every mode.
   and every field, has heard the PII warning, and has said yes to creation
   specifically; never create a second schema with the same title, and never
   edit one. See [slots.md](slots.md).
-- **Bind before the first production publish.** An AVA's Start Context locks
-  once it has a ProductionReady version.
+- **Start Context is append-only once an AVA is ProductionReady.** Properties
+  can be added later; they can never be removed, renamed or retyped. Bind
+  deliberately, and add with `bind-start-context.js`
+  ([routed-avas.md](routed-avas.md)).
 - **Every routed AVA's Guardrails message must be crisis-safe.** The
   platform's built-in Harmful guardrail intercepts hopelessness statements and
   the caller hears only that message. See
   [routed-avas.md](routed-avas.md#readiness-checks).
 - **Treat flow outcomes as permanent.** The Platform API has no delete for
   them. Confirm before creating any.
-- **Never change a published Navigator in place.** Changes start a new
-  version file; `build_navigator` always builds a *new* pair of flows.
+- **Decide escalation before build.** Every Navigator answers "how does a
+  caller who needs a person reach one?" (design-build Step 3a). A speak-only
+  line that promises a person and then exits is a defect.
+- **Check the org's knowledge before creating any**, and let the user choose to
+  reuse, extend or create it ([knowledge.md](knowledge.md)).
+- **Change a published Navigator only through `navigator-flow.js`**: read,
+  patch, show the diff, get an explicit yes, publish, and keep the rollback
+  file. `build_navigator` always builds a *new* pair of flows; it never updates
+  the live one.
+- **Record what you create** in the `created` ledger, so teardown can find it.
 
 ## What this cannot do
 
@@ -169,9 +187,11 @@ silently, and do not promise them.
    [slots.md](slots.md).
 2. **Navigator bot flows do not export to YAML.** The Architect export job
    returns `Failure` with no message for a flow with
-   `navigatorVirtualAgentEnabled: true`. There is no supported
-   export-edit-reimport round trip, so every post-build change to the Navigator
-   flow is manual. Wrapper bot flows *do* export normally.
+   `navigatorVirtualAgentEnabled: true`. Changes go through the flow's
+   configuration instead (`navigator-flow.js`): the greeting, reprompts, path
+   wiring, caller words, AVA pins, routes and the knowledge fallback. Anything
+   beyond those, such as a slot branch after an intent, is still manual in
+   Architect. Wrapper bot flows export normally.
 3. **No tool reaches the live intent classifier.** `interrogate` simulates it
    with isolated sub-agents. Say so in every handoff and recommend live test
    calls once a number is attached.
@@ -195,7 +215,8 @@ duplicate their content here, and do not edit them.
 | `gc-callflow-test` | `discover` | Fetching, linting and simulating a specific call flow |
 | `ava-bot-flow-builder` | `slots`, `build` | Wrapper bot flows, outcomes and milestones, when the user asks for them |
 | `ava-wrap-up-codes`, `gc-wrapup-codes` | `build` | The shared wrap-up catalogue for wrappers (queue creation is this skill's own gated step) |
-| `ava-knowledge`, `axl-kb-v2-import` | `intents`, `build` | A knowledge assistant for intents with no destination |
+| `ava-knowledge`, `axl-kb-v2-import` | `intents`, `build` | A Knowledge Fabric source or a Workbench V2 knowledge base, after [knowledge.md](knowledge.md) has checked the org |
+| `ava-evaluate` | `monitor`, `tune` | AVA behaviour after routing |
 | `aux-ava-empathy-battery` | `tune` | Empathy probes and scorecards per routed AVA |
 | `ava-comfort-tuning` | `tune` | Per-tool comfort statements |
 | `ava-voice-humanizer` | `tune` | The words-and-markup pass for the TTS engine callers hear |
@@ -221,11 +242,22 @@ LIFECYCLE_DIR/<navigator-slug>/
 ├── slots/                # slot design and the Architect build sheet
 ├── cca/                  # schema spec, schema.created.json, bind-plan.json, bind-result.json
 ├── org/                  # queue and wrap-up code records
-├── wrappers/<key>/       # one wrapper bot flow and summary setting per routed AVA
+├── knowledge/            # inventory.json, the knowledge search contract
+├── wrappers/<key>/       # one wrapper bot flow plan and summary setting per routed AVA
+├── wrappers-yaml/        # exported and patched wrapper YAML
+├── builds/               # saved build_navigator results
+├── flows/                # Navigator configurations: read, patched, rollback, publish results
+├── audit/                # audit reports and their fix ops
 ├── tuning/               # inventory, comfort and voice plans and results
 ├── interrogator/         # interrogator run folder
-└── overview/             # content.json, the narrative behind the overview document
+├── monitor/<date>/       # report.json, sessions.json, unmatched.json
+├── demo/                 # mock-sheet.html and .json
+├── overview/             # content.json, the narrative behind the overview document
+└── teardown/<date>/      # plan.json, result.json
 ```
+
+Run the scripts from this folder; the ones without `--navigator` write relative
+to where they run.
 
 ## Scripts
 
@@ -236,9 +268,24 @@ Cursor MCP config (`gc.js`, `mcp-credentials.js`, `genesys-client.js`,
 
 | Script | Does |
 | --- | --- |
+| `compass-status.js --navigator <dir> [--check \| --normalize [--write] \| --record … \| --from-build <file>]` | Where the run stands; validates `compass.json` against `compass.schema.json`; upgrades older shapes; adds to the created ledger |
 | `build-cca-schema.js --spec <file> [--create]` | Validates a schema spec against the API's rules, writes the schema JSON, flags PII and classifier-fill risk; `--create` creates it unless one with that title exists |
-| `bind-start-context.js --plan <file> [--apply]` | Binds schema fields to each AVA's Start Context, adds the START CONTEXT and confirm-before-use instructions, publishes ProductionReady, resumes after a failure |
+| `bind-start-context.js --plan <file> [--apply]` | Binds schema fields to each AVA's Start Context (append-only on a ProductionReady AVA), adds the START CONTEXT and confirm-before-use instructions, publishes ProductionReady, resumes after a failure |
+| `knowledge-inventory.js [--match words] [--usage] [--navigator <dir>]` | The org's knowledge bases, Knowledge Fabric sources and settings, ranked against the brand and topics, with what uses each |
+| `kb-fallback.js --kb <id\|name> [--queries "a\|b"] [--apply --integration <id>]` | Finds or creates the knowledge search data action behind the Navigator's knowledge fallback, previews answers, writes its contract |
+| `ensure-queue.js --name <queue> [--apply]` | Reuses the escalation queue or creates it; records it |
+| `wrapper-plans.js --spec wrappers.json` | Writes one `ava-bot-flow-builder` plan per wrapper from a single spec |
+| `wire-caller-request.js --from-navigator <id\|name> [--apply] [--verify]` | Passes the caller's words through each wrapper into its AVA's `caller_request` |
+| `navigator-flow.js read\|show\|pins\|patch\|publish\|rollback` | Reads a published Navigator's configuration, patches it with ops (greeting, reprompts, wiring, caller words, repin, route, knowledge swap or fallback), and publishes with a diff and a rollback file |
+| `audit-navigator.js --flow <id\|name> [--deep] [--navigator <dir>]` | Post-build and diagnose checks on a live or saved Navigator; writes the fix ops it can |
+| `monitor-navigator.js --navigator <dir> [--days n] [--wrappers]` | Session outcomes, intents picked and unmatched caller words from analytics |
+| `mock-sheet.js --navigator <dir>` | The presenter's sheet of mock inputs and what each returns, per routed assistant |
+| `teardown.js --navigator <dir> [--include-inferred] [--apply]` | Plans and, with `--apply`, deletes what the run created, in dependency order |
 | `build-overview.js --navigator <dir> [--scaffold] [--content <file>] [--out <file>]` | Offline. `--scaffold` pre-fills `overview/content.json` from the run's files; the build reads intents, routes, versions, fields, codes, ids and test counts from those files, refuses while any TODO remains, and writes one self-contained HTML file |
+
+Shared modules: `navigator-config.js` (reads and edits a Navigator
+configuration, no network), `architect.js` (flow reads, publish, export and
+import), `compass-state.js` (run state and its schema).
 
 `<navigator-slug>` is the Navigator `name`, lowercased, runs of non-alphanumeric
 characters replaced by one hyphen, trimmed. Same rule `ava-design` uses.
@@ -263,9 +310,9 @@ Carry forward between modes:
 - `intents` → `slots`: each intent's description decides whether it needs a slot.
 - `slots` → `design`: the chosen CCA schema becomes the draft's `cca` entry, and
   each AVA's `proposedBindings` is bound before any production publish.
-- `design` → `build`: the approved draft path.
-- `build` → `interrogate`: the published category and the flow ids.
-- `interrogate` → `tune`: the routed AVAs and their current versions.
+- `design` → `interrogate`: the approved draft, tested before anything is built.
+- `interrogate` → `build`: the converged draft path.
+- `build` → `tune`: the flow ids, the audit result and the routed AVAs' current versions.
 - `tune` → `demo`: the final versions, the TTS engine, and any wording findings.
 - `demo` → `overview`: the journeys and both video paths, which the overview's testing section names.
 

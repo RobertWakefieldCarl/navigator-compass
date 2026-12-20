@@ -65,6 +65,41 @@ language. It also warns when the org has no live text-to-speech voice for the
 language, in which case **the inbound call flow is not created at all** — only
 the bot flow. Surface that before building, not after.
 
+## Step 3a: decide escalation
+
+Before the preview, settle how a caller who needs a person reaches one. Ask,
+recommended first, and record the answer as `escalation.decision` in
+`compass.json`:
+
+1. **Wrappers** (`wrappers`). One wrapper bot flow per routed AVA, each
+   transferring to a named queue with wrap-up codes and an After Contact summary
+   ([routed-avas.md](routed-avas.md#wrapper-bot-flows)). Recommend it whenever an
+   AVA can escalate; wrappers also remove version pinning.
+2. **Transfer in the inbound call flow** (`inbound-transfer`). The Navigator
+   exits and the inbound call flow transfers. Simpler, but every exit reaches
+   the queue, including a speak-only intent that already answered.
+3. **The destinations already escalate** (`existing-destinations`). The routed
+   Guides or bot flows transfer on their own. `audit-navigator.js --deep`
+   confirms it after the build.
+4. **Accept a disconnect** (`accept-disconnect`). No person is reachable. Say
+   plainly that an AVA escalation then ends the call.
+
+Whichever is chosen, an intent like "speak to a person" must reach something
+that transfers. A speak-only line that says "connecting you" and then exits is
+a defect; the audit fails it (`speak-promises-person`). Reuse or create the
+queue with `ensure-queue.js`, and say so when it has no members: every
+escalation would wait in an empty queue.
+
+### Max No Matches and the knowledge fallback
+
+Ask now whether a caller who matches nothing should get a knowledge lookup: the
+Navigator searches a Workbench V2 knowledge base with the caller's last words,
+reads back a confident answer, or plays a no-answer line, then closes. It needs
+a knowledge base chosen through [knowledge.md](knowledge.md) and the data
+action from `kb-fallback.js`, and it is added after the build with the
+`kbFallback` op ([Change a published Navigator](#change-a-published-navigator)).
+Deciding now leaves time to build the knowledge.
+
 ## Preview
 
 ```
@@ -110,7 +145,27 @@ Report `botFlowId`, `inboundCallFlowId`, `categoryId`, `intentIds`, the schema
 id if CCA was used, every warning, and each binding's outcome. The inbound call
 flow is **absent** when the org had no usable voice; a warning says so.
 
-Write `flowIds` into `compass.json`, then run the readiness checks in
+Save the result as `builds/<n>.result.json`, write `flowIds` into
+`compass.json`, and record what was created:
+
+```
+node compass-status.js --navigator <dir> --from-build builds/<n>.result.json [--schema-created]
+```
+
+Then audit the new flows:
+
+```
+node audit-navigator.js --flow <botFlowId> --deep --navigator <dir>
+```
+
+A fresh build typically leaves the catch-all, Failure and Timeout paths
+unwired, no reprompts saved, and caller words not passed on. The audit names
+each one and writes `audit/<slug>.v<n>.fix-ops.json`; show the findings, and
+apply the ones the user accepts through
+[Change a published Navigator](#change-a-published-navigator). With wrappers,
+run `wire-caller-request.js --from-navigator <botFlowId> --verify` too.
+
+Then run the readiness checks in
 [routed-avas.md](routed-avas.md#readiness-checks) on every routed AVA: the
 start-context smoke turn, the missing-start-context turn, the crisis turn and
 knowledge routing. Fix what fails before offering the Navigator for testing.
@@ -121,7 +176,9 @@ Then say plainly what remains manual:
 - Build any slot disambiguation from the Architect build sheet.
 - Place a test call. Nothing in this workflow exercises the live classifier.
 
-Then offer [interrogate.md](interrogate.md).
+Then offer [tune.md](tune.md), and [monitor.md](monitor.md) once calls come in.
+When the draft was not interrogated before the build, offer
+[interrogate.md](interrogate.md) first.
 
 ## When a build fails
 
@@ -134,11 +191,54 @@ Then offer [interrogate.md](interrogate.md).
   creates fresh flow shells, leaving the earlier flows as duplicates. Let the
   user choose between cleaning up and retrying with that known cost.
 
+## Change a published Navigator
+
+Use this for audit fixes, repins after tuning, greeting and reprompt edits,
+pointing intents at wrappers, and the knowledge fallback. Adding, removing or
+renaming an intent is a rebuild (below).
+
+```
+node navigator-flow.js read --flow "<navigator>" --out flows
+node navigator-flow.js show --config flows/<slug>.v<n>.config.json
+node navigator-flow.js patch --config flows/<slug>.v<n>.config.json --ops <ops>.json
+node navigator-flow.js publish --flow "<navigator>" --config flows/<slug>.patched.config.json --navigator <dir>
+node navigator-flow.js publish ... --apply
+```
+
+`read` saves the published configuration and notes the version it came from;
+when someone has saved an unpublished edit in Architect it saves that too, and
+you ask whose it is before going further. `patch` applies a list of ops and
+checks the result for dangling or unreachable actions:
+
+| Op | Does |
+| --- | --- |
+| `greeting` | Sets or removes the opening line; refuses a question unless `allowQuestion` |
+| `apologies` | Sets the no-input and no-match reprompts; refuses when the flow never saved reprompt settings |
+| `wire` | Points the catch-all, Failure, Timeout, Max No Inputs, Max No Matches or named intents at the error line, Exit or an action |
+| `callerWords` | Passes the caller's last words to each called bot flow and each direct AVA's `caller_request` |
+| `repin` | Moves direct AVA routes to new versions |
+| `route` | Points intents at a bot flow (usually a wrapper), replacing a direct AVA call or a speak-only line |
+| `kbSwap` | Points the knowledge lookup at another knowledge base |
+| `kbFallback` | Adds the knowledge lookup on Max No Matches, from `kb-fallback.js`'s contract |
+
+`publish` without `--apply` prints the diff. Show it and get an explicit yes;
+autopilot never publishes a Navigator change the user has not approved in
+scope. With `--apply` it refuses when the flow has moved on since `read`
+(read again rather than forcing it), saves the current configuration as the
+rollback file, publishes, reads the result back, and records the build in
+`compass.json`. Undo is `navigator-flow.js rollback --flow … --config <rollback
+file> --apply`, which is itself a new published version. Audit again after
+every publish.
+
 ## Rebuilding later
 
 A published draft file is a historical record and is never overwritten. Changes
-start a new version file: copy the published draft, edit, preview.
+to the intent set start a new version file: copy the published draft, edit,
+preview.
 
 Be honest that `build_navigator` creates a **new pair of flows** every time. It
 does not update the previous ones, and the old flows keep running until the
-phone number is pointed at the new inbound call flow.
+phone number is pointed at the new inbound call flow. Everything in
+[Change a published Navigator](#change-a-published-navigator) has to be
+reapplied to the new flows, and the old ones are teardown candidates
+([teardown.md](teardown.md)).

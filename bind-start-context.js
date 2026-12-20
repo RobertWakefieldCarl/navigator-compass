@@ -2,8 +2,9 @@
 
 // Binds a Navigator's CCA schema to each routed AVA's Start Context (InputData), adds the
 // START CONTEXT and confirm-before-use instructions, and publishes a ProductionReady version.
-// Start Context and OutputData lock once an AVA has a ProductionReady version, so this refuses
-// any AVA that already has one: bind first, then publish.
+// Published Start Context is append-only: new properties can be added to an AVA that is already
+// ProductionReady, but an existing property cannot be removed, renamed or retyped, and its alias
+// type cannot be renamed. This script only ever appends; a field already bound is left alone.
 //
 //   node bind-start-context.js --plan <bind-plan.json>            dry run
 //   node bind-start-context.js --plan <bind-plan.json> --apply    create, publish, sync design-artifact.json
@@ -18,8 +19,8 @@
 //     "avas": [ { "slug": "...", "id": "...", "fields": ["caller_request", "program"] } ] }
 //
 // Results are written after every AVA to bind-result.json beside the plan. A rerun after a
-// failure resumes: an AVA whose latest saved version already carries START CONTEXT is published
-// if it is still a Draft and skipped if it is not.
+// failure resumes: an AVA whose latest saved version already carries every planned property is
+// published if it is still a Draft and skipped if it is not.
 
 const fs = require('fs');
 const path = require('path');
@@ -61,7 +62,14 @@ function stripSelfUris(node) {
   return node;
 }
 
-const hasStartContext = (def) => (def.instructions || []).some((i) => i.startsWith('START CONTEXT:'));
+const ccaTarget = (p) => (p.targets || []).find((t) => t.type === 'CustomConversationAttributes' && t.target);
+const isOurs = (i) => i.startsWith('START CONTEXT:') || i.startsWith('Start context may also carry');
+const plannedProps = (ava) => ava.fields.map((cca) => plan.fields[cca].property);
+const carriesAll = (def, ava) => {
+  const inputData = (def.types || []).find((t) => t.name === 'InputData');
+  const have = new Set(((inputData && inputData.properties) || []).map((p) => p.name));
+  return plannedProps(ava).every((p) => have.has(p));
+};
 
 function bind(definition, ava) {
   const def = stripSelfUris(definition);
@@ -74,20 +82,27 @@ function bind(definition, ava) {
   const props = [];
   for (const cca of ava.fields) {
     const { property, alias, type, description } = plan.fields[cca];
+    const have = inputData.properties.find((p) => p.name === property);
+    if (have) {
+      const t = ccaTarget(have);
+      if (!t || t.target.id !== plan.schemaId || t.target.name !== cca) throw new Error(`${ava.slug}: start context ${property} already exists for something else; published properties cannot be renamed, so choose another property name`);
+      continue;
+    }
     if (def.types.some((t) => t.name === alias)) throw new Error(`${ava.slug}: type ${alias} already exists`);
-    if (inputData.properties.some((p) => p.name === property)) throw new Error(`${ava.slug}: start context ${property} already exists`);
     def.types.splice(def.types.indexOf(inputData), 0, { name: alias, description, type, userUtteranceSubstring: false });
     props.push({
       name: property, type: alias, required: false, description,
       targets: [{ type: 'Request' }, { type: 'CustomConversationAttributes', target: { id: plan.schemaId, name: cca } }],
     });
   }
-  const existing = inputData.properties.map((p) => p.name);
   inputData.properties.push(...props);
 
+  // The instructions describe every field bound to this schema, so they are rewritten whenever one is added.
+  const bound = inputData.properties.filter((p) => { const t = ccaTarget(p); return t && t.target.id === plan.schemaId; });
+  const existing = inputData.properties.filter((p) => !bound.includes(p)).map((p) => p.name);
   const routing = plan.routingLabel || 'the routing assistant';
-  const request = props.find((p) => p.targets[1].target.name === 'caller_request');
-  const extra = props.filter((p) => p !== request).map((p) => p.name);
+  const request = bound.find((p) => ccaTarget(p).target.name === 'caller_request');
+  const extra = bound.filter((p) => p !== request).map((p) => p.name);
   const list = extra.length > 1 ? `${extra.slice(0, -1).join(', ')} and ${extra[extra.length - 1]}` : extra[0];
   const added = [];
   if (request) {
@@ -96,9 +111,11 @@ function bind(definition, ava) {
   if (extra.length) {
     added.push(`${request ? '' : 'START CONTEXT: '}Start context may also carry ${list}. These are what the caller told ${routing} and are not verified. Use one to skip a question only after confirming it in a few words. Never pass one of these values into a tool without that confirmation, and never treat it as a verified record; identity and account details still come from verification and your tools.${existing.length ? ` This rule does not change how you use ${existing.join(', ')}.` : ''}`);
   }
+  const rewritten = def.instructions.some(isOurs);
+  def.instructions = def.instructions.filter((i) => !isOurs(i));
   if (def.instructions.length + added.length > 50) throw new Error(`${ava.slug}: would exceed 50 instructions`);
   def.instructions.splice(1, 0, ...added);
-  return { def, persona, props: props.map((p) => p.name), existing };
+  return { def, persona, props: props.map((p) => p.name), existing, rewritten };
 }
 
 async function publish(client, base, version) {
@@ -121,7 +138,7 @@ async function publish(client, base, version) {
     const agent = unwrap(await client.request('GET', base));
     const current = unwrap(await client.request('GET', `${base}/versions/${agent.latestSavedVersion.version}`));
 
-    if (hasStartContext(current.definition)) {
+    if (carriesAll(current.definition, ava)) {
       if (current.status !== 'Draft') { console.log(`${agent.name}: ${current.version} already bound (${current.status}); skipped`); record({ slug: ava.slug, id: ava.id, version: String(current.version), status: current.status, skipped: true }); continue; }
       if (!APPLY) { console.log(`${agent.name}: ${current.version} is a bound Draft; --apply publishes it`); record({ slug: ava.slug, id: ava.id, resume: String(current.version) }); continue; }
       const status = await publish(client, base, current.version);
@@ -131,12 +148,8 @@ async function publish(client, base, version) {
       continue;
     }
 
-    if (agent.latestPublishedVersion) {
-      const published = unwrap(await client.request('GET', `${base}/versions/${agent.latestPublishedVersion.version}`));
-      if (published.status === 'ProductionReady') throw new Error(`${ava.slug} already has a ProductionReady version; Start Context is locked`);
-    }
-    const { def, persona, props, existing } = bind(current.definition, ava);
-    console.log(`${agent.name}: latest ${current.version} (${current.status}); persona ${persona}; kept ${existing.join(', ') || 'none'}; added ${props.join(', ')}; instructions ${current.definition.instructions.length} -> ${def.instructions.length}`);
+    const { def, persona, props, existing, rewritten } = bind(current.definition, ava);
+    console.log(`${agent.name}: latest ${current.version} (${current.status}); persona ${persona}; kept ${existing.join(', ') || 'none'}; added ${props.join(', ')}; instructions ${current.definition.instructions.length} -> ${def.instructions.length}${rewritten ? ' (START CONTEXT instructions rewritten)' : ''}`);
     if (!APPLY) { record({ slug: ava.slug, id: ava.id, from: String(current.version), props }); continue; }
 
     const created = unwrap(await client.request('POST', `${base}/versions`, { body: { definition: def } }));

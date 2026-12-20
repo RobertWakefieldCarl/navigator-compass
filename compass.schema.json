@@ -1,0 +1,216 @@
+{
+  "$id": "navigator-compass/compass.schema.json",
+  "title": "Navigator Compass run state (compass.json)",
+  "description": "One file per Navigator, beside its draft. Every key is optional except name, slug and modes. Absent means not run yet. compass-status.js validates against this file and converts older shapes with --normalize.",
+  "type": "object",
+  "required": ["name", "slug", "modes"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "description": "2 for the shape described here. Files without it are read as the original shape." },
+    "skillVersion": { "type": "string", "description": "Navigator Compass version that last wrote the file." },
+    "name": { "type": "string" },
+    "slug": { "type": "string" },
+    "language": { "type": "string" },
+    "org": {
+      "type": ["string", "object"],
+      "description": "The org the run built in: name, id and region.",
+      "properties": { "name": { "type": "string" }, "id": { "type": "string" }, "region": { "type": "string" } }
+    },
+    "runMode": { "type": "string", "enum": ["guided", "autopilot"] },
+    "runModeNote": { "type": "string" },
+    "modes": {
+      "type": "object",
+      "description": "One entry per mode that ran: ranAt plus what the mode measured or produced.",
+      "properties": {
+        "discover": { "$ref": "#/definitions/mode" },
+        "intents": { "$ref": "#/definitions/mode" },
+        "slots": { "$ref": "#/definitions/mode" },
+        "design": { "$ref": "#/definitions/mode" },
+        "build": { "$ref": "#/definitions/mode" },
+        "interrogate": { "$ref": "#/definitions/mode" },
+        "tune": { "$ref": "#/definitions/mode" },
+        "diagnose": { "$ref": "#/definitions/mode" },
+        "demo": { "$ref": "#/definitions/mode" },
+        "overview": { "$ref": "#/definitions/mode" },
+        "monitor": { "$ref": "#/definitions/mode" },
+        "teardown": { "$ref": "#/definitions/mode" }
+      },
+      "additionalProperties": { "$ref": "#/definitions/mode" }
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["took"],
+        "properties": {
+          "gate": { "type": "string" },
+          "took": { "type": "string" },
+          "by": { "type": "string", "enum": ["user", "autopilot", "unknown"] }
+        }
+      }
+    },
+    "destinations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "id", "name"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["ava", "guide", "botflow", "digitalbotflow"] },
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "ava": { "type": "string", "description": "AVA id behind a wrapper bot flow." },
+          "published": { "type": "boolean" }
+        }
+      }
+    },
+    "routedAvas": {
+      "type": "array",
+      "description": "Every AVA the Navigator reaches, directly or through a wrapper, with its version path and readiness results.",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "slug": { "type": "string" },
+          "id": { "type": "string" },
+          "versions": { "type": "string" },
+          "crisisTurn": { "type": "string" },
+          "route": { "type": "string", "enum": ["direct", "wrapper"] }
+        }
+      }
+    },
+    "cca": {
+      "type": "object",
+      "properties": {
+        "schemaId": { "type": "string" },
+        "schemaName": { "type": "string" },
+        "decision": { "type": "string" },
+        "created": { "type": "boolean" }
+      }
+    },
+    "proposedBindings": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
+    "escalation": {
+      "type": "object",
+      "description": "How a caller who needs a person reaches one. decision is required once design-build Step 3a has run.",
+      "properties": {
+        "decision": { "type": "string", "enum": ["wrappers", "inbound-transfer", "accept-disconnect", "existing-destinations"] },
+        "queue": { "$ref": "#/definitions/namedRef" },
+        "wrapUpCodes": {
+          "type": "object",
+          "properties": {
+            "count": { "type": "integer" },
+            "prefix": { "type": "string" },
+            "catalog": { "type": "string" },
+            "assignedTo": { "type": "string" }
+          }
+        },
+        "summarySettings": { "type": ["string", "array"] },
+        "wrappers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["flowId"],
+            "properties": {
+              "key": { "type": "string" },
+              "flowId": { "type": "string" },
+              "name": { "type": "string" },
+              "ava": { "type": "string" },
+              "callerRequestBound": { "type": "boolean" }
+            }
+          }
+        },
+        "milestones": { "type": ["array", "object"] }
+      }
+    },
+    "knowledge": {
+      "type": "array",
+      "description": "Each knowledge base, source or setting the run created, extended or routes to.",
+      "items": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "kind": { "type": "string", "enum": ["knowledgeBase", "knowledgeSource", "knowledgeSetting"] },
+          "articles": { "type": "integer", "description": "At import, not live." },
+          "createdByRun": { "type": "boolean" },
+          "reused": { "type": "boolean" },
+          "addedByRun": { "type": "integer", "description": "Articles or documents this run added to an existing base or source." },
+          "contentFrom": { "type": "string", "enum": ["documents", "website", "documents-and-website", "existing"] },
+          "usedBy": { "type": "array", "items": { "type": "string" }, "description": "AVA slugs, or kb-fallback for the Navigator's Max No Matches lookup." }
+        }
+      }
+    },
+    "tts": { "type": "object" },
+    "tuning": { "type": "object" },
+    "flowIds": {
+      "type": "object",
+      "properties": {
+        "botFlowId": { "type": "string" },
+        "botFlowName": { "type": "string" },
+        "inboundCallFlowId": { "type": "string" },
+        "inboundCallFlowName": { "type": "string" },
+        "categoryId": { "type": "string" }
+      }
+    },
+    "builds": {
+      "type": "array",
+      "description": "Every published change to the Navigator, newest last: a rebuild by build_navigator or a version published by navigator-flow.js.",
+      "items": {
+        "type": "object",
+        "required": ["at"],
+        "properties": {
+          "at": { "type": "string" },
+          "how": { "type": "string", "enum": ["build_navigator", "navigator-flow", "architect", "unknown"] },
+          "flowId": { "type": "string" },
+          "fromVersion": { "type": "string" },
+          "toVersion": { "type": "string" },
+          "rollbackConfig": { "type": "string", "description": "Saved configuration that republishes the version before this one." },
+          "changes": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "created": {
+      "type": "array",
+      "description": "Ledger of org objects this run created. teardown.js plans from it. permanent marks objects the platform cannot delete.",
+      "items": {
+        "type": "object",
+        "required": ["type", "id"],
+        "properties": {
+          "type": { "type": "string", "enum": ["botFlow", "inboundCallFlow", "wrapperFlow", "intentCategory", "customerIntent", "ccaSchema", "queue", "wrapUpCode", "summarySetting", "flowOutcome", "flowMilestone", "knowledgeBase", "knowledgeSource", "knowledgeSetting", "dataAction", "ava"] },
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "at": { "type": "string" },
+          "by": { "type": "string" },
+          "permanent": { "type": "boolean" },
+          "deletedAt": { "type": "string" }
+        }
+      }
+    },
+    "manualSteps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["what", "status"],
+        "properties": {
+          "what": { "type": "string" },
+          "status": { "type": "string", "enum": ["pending", "done", "skipped"] },
+          "sheet": { "type": "string" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "mode": {
+      "type": "object",
+      "properties": { "ranAt": { "type": "string" } }
+    },
+    "namedRef": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "createdByRun": { "type": "boolean" }
+      }
+    }
+  }
+}

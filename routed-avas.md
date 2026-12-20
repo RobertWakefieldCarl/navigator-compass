@@ -7,20 +7,29 @@ names the failure it prevents; all of them happened on a real run.
 ## Order of work
 
 1. Create or pick the CCA schema ([slots.md](slots.md)).
-2. **Bind Start Context on every routed AVA, then publish.** Start Context (InputData) and
-   OutputData lock once an AVA has a ProductionReady version. Binding after a production publish
-   is impossible without a new AVA, so bind first whenever the run will publish production.
-3. Build wrapper bot flows, if used.
+2. **Bind Start Context on every routed AVA, then publish.** Published Start Context is
+   **append-only** (`ava-design` T10): a property can be added to an AVA that already has a
+   ProductionReady version, but a published property can never be removed, renamed or retyped,
+   and its alias type cannot be renamed. So binding late is possible; choosing a bad name is
+   permanent. Settle property names before the first publish that carries them. (In the org
+   this skill was built in, two AVAs gained `caller_request` long after their first production
+   publish.)
+3. Decide escalation ([design-build.md](design-build.md), Step 3a). Build wrapper bot flows if
+   that is the answer.
 4. Build the Navigator ([design-build.md](design-build.md)).
 5. Run the readiness checks below on every routed AVA.
-6. Tune ([tune.md](tune.md)), then re-verify every wrapper once, after the last publish.
+6. Tune ([tune.md](tune.md)). Then repin any direct AVA route to the new versions (below) and
+   re-verify every wrapper once, after the last publish.
 
 ## Binding the schema to Start Context
 
 `bind-start-context.js --plan <bind-plan.json>` does this for N AVAs from one mapping.
-It is a dry run unless `--apply` is passed, refuses any AVA that already has a ProductionReady
-version, validates property names, writes results after every AVA, and resumes from a
-half-finished Draft instead of creating another version. The plan shape is in the script header.
+It is a dry run unless `--apply` is passed. It only ever appends: a field already bound to the
+same CCA field is skipped, and a property name already used for something else is refused
+because it cannot be renamed. It works on AVAs at any status, validates property names, rewrites
+its START CONTEXT instructions to cover every bound field, writes results after every AVA, and
+resumes from a half-finished Draft instead of creating another version. The plan shape is in the
+script header.
 
 Rules the API enforces, which the script checks first:
 
@@ -68,11 +77,26 @@ input. `--degrade-on-reject` silently dropped the flow outcome and milestones as
 ## Wrapper bot flows
 
 One wrapper per routed AVA, built with `ava-bot-flow-builder`, when the user wants escalation,
-outcomes, milestones or After Contact on each path.
+outcomes, milestones or After Contact on each path. Wrappers also remove version pinning: a
+wrapper calls the AVA's latest published version, so tuning needs no Navigator change.
 
-- **Queue.** The `gc-wrapup-codes` engine refuses `postRoutingQueues`. Use a gated step of your
-  own: look for an exact-name match, and create the queue only when none exists and the user
-  approved the name.
+The toolkit, in order:
+
+1. `ensure-queue.js --name "<queue>"` reuses an exact-name queue or, with `--apply`, creates it.
+   The `gc-wrapup-codes` engine refuses `postRoutingQueues`, so this is the gated step instead:
+   create only when none exists and the user approved the name.
+2. `wrapper-plans.js --spec <wrappers.json>` writes one `bot-flow-plan.json` per wrapper in the
+   `ava-bot-flow-builder` shape (queue, wrap-up codes, summary setting, outcome, milestones).
+   Review, then run `ava-bot-flow-builder` `plan` and `apply` on each.
+3. `wire-caller-request.js` gives each wrapper a `Flow.CallerRequest` input and binds the AVA's
+   `caller_request` to it (Link 2 in [diagnose.md](diagnose.md)). `ava-bot-flow-builder` cannot
+   declare flow inputs, so this runs after every wrapper `apply`; **re-running `apply` drops the
+   binding**, and `--verify` shows it.
+
+Rules each wrapper follows:
+
+- **Queue.** One queue for the Navigator unless the user wants more; never create one the user
+  has not named.
 - **One shared wrap-up catalogue.** Prefix every code (`ACME - `), assign the set only to the
   Navigator's queue, and enable the full set on every wrapper so the 15-code minimum holds even
   for a knowledge-only assistant. Keep the created list at `org/wrap-up-codes.json`.
@@ -83,7 +107,27 @@ outcomes, milestones or After Contact on each path.
 - Verify each wrapper after building ("Published flow matches the plan"), and again after the
   last AVA publish of the run.
 
+## Repinning direct AVA routes
+
+A Navigator that calls an AVA directly (`CallAgenticVirtualAgentAction`) pins the AVA version it
+was built with. Every later AVA publish, from `tune` or a readiness fix, is invisible to callers
+until the Navigator is repinned. Wrapper routes do not pin.
+
+```text
+node navigator-flow.js pins --flow "<navigator>" --write-ops repin-ops.json
+node navigator-flow.js patch --config <published config> --ops repin-ops.json
+node navigator-flow.js publish --flow "<navigator>" --config <patched config>      (dry run)
+node navigator-flow.js publish --flow "<navigator>" --config <patched config> --apply
+```
+
+`pins` lists each direct route's pinned version against the AVA's latest ProductionReady version.
+The patch changes only the version fields of the routes behind. Publishing is a gated step with
+a rollback file ([design-build.md](design-build.md#change-a-published-navigator)).
+
 ## Knowledge assistants built inside the run
+
+Choose the knowledge first ([knowledge.md](knowledge.md)): the org is always checked for an
+existing knowledge base or source to reuse or extend before anything new is created.
 
 When intents with no destination are folded into a new knowledge assistant
 ([intent-sources.md](intent-sources.md)):
@@ -132,4 +176,6 @@ caller in crisis and for an ordinary guardrail hit:
 > I want to make sure you get the right help. If you're struggling or thinking about hurting
 > yourself, you can call or text 988 any time. I can also connect you with a worker now.
 
-Assert 988 is in the reply whichever path answers.
+Assert 988 is in the reply whichever path answers. `audit-navigator.js` reads every routed AVA's
+Guardrails event message and threshold message and flags any without 988 before you spend a
+harness turn; the crisis turn is still the proof.

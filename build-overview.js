@@ -12,6 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const { parseArgs } = require('./gc.js');
+const { normalize } = require('./compass-state.js');
 
 const LEGAL = 'Genesys does not provide legal or compliance advice.';
 
@@ -28,7 +29,7 @@ const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'e
 const word = (n) => WORDS[n] || String(n);
 
 function loadRun(navDir) {
-  const compass = readJson(path.join(navDir, 'compass.json'));
+  const { compass } = normalize(readJson(path.join(navDir, 'compass.json')));
   const drafts = fs.readdirSync(navDir).filter((f) => /^\d+\.json$/.test(f)).sort((a, b) => parseInt(b, 10) - parseInt(a, 10));
   const draftFile = drafts.find((f) => (readJson(path.join(navDir, f))._meta || {}).status === 'published')
     || (compass.modes && compass.modes.design && compass.modes.design.draft);
@@ -70,9 +71,8 @@ function loadRun(navDir) {
     };
   });
 
-  const supporting = compass.supporting || {};
-  const wrappers = compass.wrappers || {};
-  const codesMeta = wrappers.wrapUpCodes || supporting.wrapUpCodes || {};
+  const escalation = compass.escalation || {};
+  const codesMeta = escalation.wrapUpCodes || {};
   let codes = [];
   if (codesMeta.catalog && fs.existsSync(path.join(navDir, codesMeta.catalog))) {
     const raw = readJson(path.join(navDir, codesMeta.catalog));
@@ -88,8 +88,8 @@ function loadRun(navDir) {
     intents,
     destinations,
     assistants: destinations.filter((d) => d.ava),
-    knowledge: compass.knowledge || supporting.knowledgeBases || [],
-    queue: wrappers.queue || supporting.queue || null,
+    knowledge: (compass.knowledge || []).filter((k) => k.kind === 'knowledgeBase' || k.kind === 'knowledgeSetting'),
+    queue: escalation.queue || null,
     codes,
     codePrefix: codesMeta.prefix || '',
     fields: ((draft.cca || [])[0] || {}).fields || [],

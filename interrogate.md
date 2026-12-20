@@ -11,6 +11,29 @@ them exactly. Do not reimplement scoring or re-derive the defaults.
 This file covers only what Navigator Compass adds: deciding **when** fixes get
 applied, and wiring the result back into the rest of the workflow.
 
+## Run it on the draft, before the build
+
+Interrogate the approved draft before `build_navigator` runs. The classifier
+sub-agents need only what the deployed classifier would see: each intent's
+name, description and example phrases, which the draft already holds. A weak
+description found now is an edit to the draft and a new preview. Found after
+the build, it is a new pair of flows, because `build_navigator` never updates
+the live ones ([design-build.md](design-build.md#rebuilding-later)).
+
+Point the interrogator at the draft's intents as the intent definitions and
+name the draft version in the run folder (`draft-v2`). After the build, one
+short confirmation round against the deployed category is enough, unless
+the build changed something.
+
+## Real caller phrasings from monitoring
+
+Once the Navigator has taken calls, `monitor-navigator.js` writes
+`unmatched.json`: what callers actually said that matched nothing or needed a
+clarifying question ([monitor.md](monitor.md)). Use it as an extra phrasing set.
+Label each utterance with the intent the caller meant before blinding; the ones
+that fit no intent are out-of-scope probes, not misses. Never paste them into
+descriptions or example phrases.
+
 Two mechanics to get right when driving it:
 
 - `validate_test_set.py`, `prepare_blind.py` and `score.py` sit at the
@@ -49,7 +72,8 @@ trade.
 
 This is the interrogator's tuning loop, run to convergence:
 
-1. Round 1 against the live design. Score, triage, write findings.
+1. Round 1 against the approved draft (before the build) or the live design.
+   Score, triage, write findings.
 2. Apply `next_changes` to a **draft** snapshot — `v2-r1`, `v2-r2` — never to
    the published Navigator.
 3. Validate each candidate with `preview_navigator`.
@@ -93,7 +117,8 @@ excellent.
 What a high score does not cover: the live classifier's own behaviour, whether
 routing actually reaches the asset, CCA fill from real speech, the greeting
 sequence, and anything a caller hears. Recommend live calls once a phone number
-is attached, and offer [diagnose.md](diagnose.md) for what to listen for.
+is attached, offer [diagnose.md](diagnose.md) for what to listen for, and
+[monitor.md](monitor.md) to read what real calls did.
 
 ## Closing out
 

@@ -47,6 +47,20 @@ Prefer journeys whose destination AVA has good mock data. A demo is only as
 good as the data behind it, and an AVA with thin mocks will produce a thin
 recording no matter how important the intent is.
 
+Build the mock data sheet before choosing:
+
+```
+node mock-sheet.js --navigator <dir>
+```
+
+It writes `demo/mock-sheet.html`: for each routed assistant, the intents that
+reach it and, per data action, the inputs its mocks recognise, what each returns,
+and what any other value gets. It shows at a glance which assistants have rich
+mocks and which have none, and it gives the presenter the exact values to say,
+in a recording or on a live test call, so the demo never lands on the "anything
+else" answer by accident. Actions with no local mock file are named with the
+inputs they ask for.
+
 ## Record each journey
 
 Record each journey as its own Cicero session against that journey's destination
@@ -148,7 +162,8 @@ customer:
 
 Run `verify-demo.mjs` after the last render and before packaging; it is what
 catches a missing video. Record the journeys, `bundle`, `callVideo` and
-`digitalVideo` in `compass.json` ([run-state.md](run-state.md)).
+`digitalVideo` in `compass.json` ([run-state.md](run-state.md)). Hand the mock
+data sheet to whoever presents or places the live test call.
 
 Give the user every deliverable in the table above, with each video's duration
 and size and the bundle size, say which channels were built, and name the

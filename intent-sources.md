@@ -192,6 +192,11 @@ first:
 2. **Build a new knowledge assistant** per cluster.
 3. **Leave them speak-only.**
 
+Options 1 and 2 need knowledge. Before proposing either, check what the org
+already has and let the user choose to reuse it, add to it or create new, and
+where new content comes from (their documents, the company website, or both):
+[knowledge.md](knowledge.md).
+
 The speak-only `intentFallbackTemplate` is **global**: it must keep both
 `{intent}` and `{category}`, and it plays for every unlinked intent. When only one
 intent is unlinked, the template can carry that intent's phone number, but warn

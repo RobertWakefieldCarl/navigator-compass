@@ -142,10 +142,12 @@ else. The generated bot flow goes from the Agentic Ask for Intent straight to
 the asset's call action. There is no field that would place a question between
 them.
 
-Navigator bot flows also **do not export to YAML** — the Architect export job
-returns `Failure` with no message for a flow with
-`navigatorVirtualAgentEnabled: true` — so the built flow cannot be
-post-processed by script either.
+After the build, the Navigator can be changed through its configuration
+(`navigator-flow.js`), but only by the ops it knows: the greeting, reprompts,
+branch wiring, caller words, AVA pins, routes and the knowledge fallback. A slot
+question needs a decision on a CCA value between the intent and its
+destination, and no op builds that. Navigator bot flows also **do not export to
+YAML**, so there is no export-edit-import route either.
 
 So disambiguation is designed here and **built by hand in Architect**. Say that
 plainly, before the user approves the design. Never describe this mode's output

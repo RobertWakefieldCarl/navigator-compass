@@ -21,6 +21,23 @@ Before the first mode writes anything, look for `compass.json`.
 If the user names a different Navigator than the one in the file, use that
 Navigator's own slug directory. One directory per Navigator, never shared.
 
+## Checking it
+
+`compass.schema.json` defines the shape, and `compass-status.js` reads the file
+through it:
+
+```
+node compass-status.js --navigator <dir>              where the run stands
+node compass-status.js --navigator <dir> --check      exit 1 when the file does not validate
+node compass-status.js --navigator <dir> --normalize  show how an older file would be upgraded (--write applies it)
+```
+
+Files written by older versions are read through a normalizer (string
+decisions, the old `wrappers` and `supporting` keys, object-valued
+`knowledge`), so every script sees the current shape. Scripts that write to the
+file upgrade it the first time and keep the original as
+`compass.<time>.bak.json`.
+
 ## Shape
 
 Every key is optional except `name`, `slug` and `modes`. Write only what a mode
@@ -28,6 +45,8 @@ actually produced; absent means "not run yet", which is different from empty.
 
 ```json
 {
+  "schemaVersion": 2,
+  "skillVersion": "1.4.0",
   "name": "Acme Front Door",
   "slug": "acme-front-door",
   "language": "en-US",
@@ -43,7 +62,8 @@ actually produced; absent means "not run yet", which is different from empty.
     "demo":        {"ranAt": "2026-01-15T14:00:00Z", "bundle": "axl-sessions/AXL-acme/poc-demo/demo.zip",
                     "callVideo": "axl-sessions/AXL-acme/poc-demo/assets/call-demo.mp4",
                     "digitalVideo": "axl-sessions/AXL-acme/poc-demo/assets/digital-demo.mp4"},
-    "overview":    {"ranAt": "2026-01-15T15:00:00Z", "artifact": "axl-sessions/AXL-acme/acme-front-door-overview.html"}
+    "overview":    {"ranAt": "2026-01-15T15:00:00Z", "artifact": "axl-sessions/AXL-acme/acme-front-door-overview.html"},
+    "monitor":     {"ranAt": "2026-02-02T09:00:00Z", "interval": "...", "sessions": 412, "routed": 351, "unmatched": 38, "report": "monitor/2026-02-02"}
   },
   "runMode": "autopilot",
   "decisions": [
@@ -55,17 +75,51 @@ actually produced; absent means "not run yet", which is different from empty.
   ],
   "cca": {"schemaId": "...", "schemaName": "AcmeContext", "decision": "accepted-with-reword", "created": false},
   "proposedBindings": {"billing-assistant": ["caller_request", "account_number"]},
-  "wrappers": {"queue": {"id": "...", "name": "Acme Billing"}, "wrapUpCodes": {"count": 25, "prefix": "ACME - ", "catalog": "org/wrap-up-codes.json"}},
-  "knowledge": [{"id": "...", "name": "Acme Help KB", "articles": 42, "createdByRun": true}],
+  "escalation": {
+    "decision": "wrappers",
+    "queue": {"id": "...", "name": "Acme Billing", "createdByRun": true},
+    "wrapUpCodes": {"count": 25, "prefix": "ACME - ", "catalog": "org/wrap-up-codes.json", "assignedTo": "Acme Billing"},
+    "wrappers": [{"key": "billing", "flowId": "...", "name": "Acme Front Door - Billing Assistant"}]
+  },
+  "knowledge": [{"id": "...", "name": "Acme Help KB", "kind": "knowledgeBase", "articles": 42, "createdByRun": true, "contentFrom": "website", "usedBy": ["Billing Assistant"]}],
   "tts": {"engine": "Genesys Enhanced TTS", "voice": "en-US-AdamMultilingualNeural", "voiceHumanizerProvider": "plain"},
   "tuning": {"billing-assistant": "10 -> comfort 11 -> voice 12"},
   "flowIds": {"botFlowId": "...", "inboundCallFlowId": "...", "inboundCallFlowName": "...", "categoryId": "..."},
+  "builds": [
+    {"at": "2026-01-14T13:30:00Z", "how": "build_navigator", "flowId": "...", "toVersion": "1.0"},
+    {"at": "2026-01-16T10:00:00Z", "how": "navigator-flow", "flowId": "...", "fromVersion": "1.0", "toVersion": "2.0",
+     "rollbackConfig": "flows/acme-front-door-navigator.v1.0.config.json", "changes": ["wire Failure -> Navigator Error"]}
+  ],
+  "created": [
+    {"type": "botFlow", "id": "...", "name": "Acme Front Door - Navigator", "at": "...", "by": "build_navigator"},
+    {"type": "queue", "id": "...", "name": "Acme Billing", "at": "...", "by": "ensure-queue.js"}
+  ],
   "manualSteps": [
     {"what": "slot disambiguation", "status": "pending", "sheet": "slots/architect-build-sheet.md"},
     {"what": "phone number attachment", "status": "pending"}
   ]
 }
 ```
+
+### `escalation`
+
+How a caller who needs a person reaches one: `decision` from design-build Step
+3a (`wrappers`, `inbound-transfer`, `existing-destinations` or
+`accept-disconnect`), the queue and whether the run created it, the wrap-up code
+catalogue, and each wrapper flow. `ensure-queue.js` writes `queue`.
+
+### `builds`
+
+Every version of the Navigator the run published: `build_navigator` builds and
+each `navigator-flow.js` publish, with the version it replaced, the rollback
+file and the ops applied. `navigator-flow.js publish --navigator` appends these.
+
+### `created`
+
+The ledger of org objects the run made, which `teardown.js` plans from. Scripts
+that create something record it; record the rest with `compass-status.js
+--record` or `--from-build` ([teardown.md](teardown.md)). `permanent` marks what
+the platform cannot delete, and `deletedAt` what teardown removed.
 
 ### `destinations`
 
@@ -81,10 +135,10 @@ autopilot every gate that took the recommended option appends a `decisions` entr
 with `by: "autopilot"`, so the user can see afterwards exactly what was chosen for
 them. Decisions the user made in either mode are logged with `by: "user"`.
 
-### `proposedBindings`, `wrappers`, `tts`, `tuning`
+### `proposedBindings`, `tts`, `tuning`
 
 What the run built around the Navigator: which CCA fields each AVA binds, the
-wrapper queue and code catalogue, the TTS engine callers hear (read from the
+TTS engine callers hear (read from the
 inbound flow, handed to `ava-voice-humanizer`), and each AVA's version path
 through `tune`. Version paths are history, not live state; record them anyway,
 because the next run's empathy comparison depends on knowing which version was
@@ -103,8 +157,11 @@ assets it describes keep changing:
   would misread (a B1 knowledge gap scored as infrastructure, a single-probe
   re-run).
 - `demo`: `bundle`, `callVideo` and `digitalVideo`.
-- `knowledge`: each knowledge base the run created or routes to, with
-  `articles` from its import report ("at import", not live).
+- `knowledge`: each knowledge base, source or setting the run created, reused
+  or added to, with `kind`, `articles` from its import report ("at import", not
+  live), `createdByRun`, `reused` or `addedByRun`, `contentFrom` and `usedBy`
+  ([knowledge.md](knowledge.md)).
+- `monitor`: the interval, session counts and the report folder.
 - `flowIds`: the inbound call flow's name as well as its id, since the build
   creates both.
 
