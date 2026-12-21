@@ -104,6 +104,7 @@ const report = {
   modes: Object.fromEntries(ran.map((m) => [m, compass.modes[m].ranAt || null])),
   notRun,
   escalation: (compass.escalation && compass.escalation.decision) || null,
+  safety: compass.safety && typeof compass.safety.relevant === 'boolean' ? compass.safety : null,
   builds: compass.builds || [],
   openManualSteps: open,
   created: ledger,
@@ -119,6 +120,10 @@ if (args.json) {
   if (notRun.length) console.log(`not run:   ${notRun.join(', ')}`);
   if (!report.escalation) console.log('escalation: not decided (design-build Step 3a)');
   else console.log(`escalation: ${report.escalation}`);
+  const sf = report.safety;
+  if (!sf) console.log('caller safety: not decided (design-build Step 3b)');
+  else if (!sf.relevant) console.log(`caller safety: not in question, no emergency or crisis numbers${sf.why ? ` (${sf.why})` : ''}`);
+  else console.log(`caller safety: in question, emergency ${(sf.emergencyNumbers || ['911']).join(' or ') || 'none'}, crisis line ${(sf.crisisNumbers || ['988']).join(' or ') || 'none'}${sf.why ? ` (${sf.why})` : ''}`);
   if (report.builds.length) {
     console.log('\nbuilds:');
     for (const b of report.builds) console.log(`  ${day(b.at)} ${b.how || ''} ${b.fromVersion ? `${b.fromVersion} -> ` : ''}${b.toVersion || ''}${b.rollbackConfig ? `  (rollback: ${b.rollbackConfig})` : ''}`);

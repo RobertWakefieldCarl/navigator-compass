@@ -1,6 +1,6 @@
 {
   "name": "navigator-compass",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "End-to-end lifecycle for a Genesys Cloud Navigator front door: discover, source intents, design CCA slots, choose knowledge, decide escalation, build, interrogate, edit and audit the live flow, tune routed AVAs, monitor real calls, demo, write an HTML overview and tear the run down.",
   "license": "MIT (see LICENSE)",
   "requires": {

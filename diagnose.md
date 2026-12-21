@@ -29,7 +29,8 @@ ended.
 | The AVA says it will transfer, then the call ends | Nothing transfers after an AVA escalates | `escalation-direct`, `wrapper-no-transfer`, `inbound-no-transfer` | [Escalation ends the call](#escalation-ends-the-call) |
 | Caller is asked what they need a second time, sometimes for another brand | The Navigator routes to another Navigator | `nested-navigator` | [Nested Navigator](#nested-navigator) |
 | A tuned AVA still sounds like the old one | The Navigator pins an older AVA version | `pin-behind` | [Stale pin](#stale-pin) |
-| A caller in crisis hears a generic line | The Guardrails message has no 988 | `guardrail-988` | [routed-avas.md](routed-avas.md#readiness-checks) |
+| Where caller safety is in question, a caller in crisis hears a generic line | The Guardrails message has no crisis line | `guardrail-crisis` | [routed-avas.md](routed-avas.md#readiness-checks) |
+| A retailer or a help desk reads out 911 or 988 | Safety numbers where callers' health or safety is not in question | `safety-numbers` | [routed-avas.md](routed-avas.md#readiness-checks) |
 | "I already fixed that" | An edit saved in Architect but never published | `unpublished-save` | [Inspecting a live Navigator](#inspecting-a-live-navigator) |
 | An intent reaches the wrong destination | Intent design | | [interrogate.md](interrogate.md) |
 | Most calls hear nothing at all | The line or the inbound call flow | | [monitor.md](monitor.md) |

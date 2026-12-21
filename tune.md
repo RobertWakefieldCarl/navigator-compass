@@ -64,7 +64,9 @@ and publish with approval ([routed-avas.md](routed-avas.md#repinning-direct-ava-
   An Escalation message is often the only thing the caller hears before transfer, because the AVA
   escalates without speaking first, so it has to carry the acknowledgement itself ("Okay, I hear
   you. Thanks for your patience. I'll connect you with a worker now.").
-- Keep the Guardrails message crisis-safe through the voice pass.
+- Keep the Guardrails message matched to the run's `safety` decision through the voice pass: the
+  crisis line where caller safety is in question, an offer of a person and no numbers where it is
+  not ([routed-avas.md](routed-avas.md#readiness-checks)).
 
 ## Publishing safely
 
@@ -78,7 +80,7 @@ Every publish loop in this mode must survive HTTP 429 and record per AVA:
 
 ## Closing out
 
-Record each AVA's version path (for example 10 → comfort 11 → voice 12 → crisis-safe 13) in
+Record each AVA's version path (for example 10 → comfort 11 → voice 12 → guardrail message 13) in
 `compass.json` under `tuning`, and each AVA's latest empathy result under `modes.tune.empathy` as
 `{version, run, verdict, passed, total, note}` read from its scorecard, not as a sentence
 ([run-state.md](run-state.md)). Report every autopilot fix made to an AVA, any repin, and list

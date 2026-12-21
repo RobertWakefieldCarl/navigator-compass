@@ -100,6 +100,35 @@ action from `kb-fallback.js`, and it is added after the build with the
 `kbFallback` op ([Change a published Navigator](#change-a-published-navigator)).
 Deciding now leaves time to build the knowledge.
 
+## Step 3b: decide caller safety
+
+Emergency and crisis numbers (in the US, 911 and the 988 Suicide and Crisis
+Lifeline) belong only where a caller's health or safety can be in question:
+healthcare, pharmacy and behavioural health; utilities such as gas, electric
+and water; and any other business whose callers may report a danger to someone's
+health or safety. Everywhere else, a retailer, a bank or a software help desk
+for example, they stay out of every spoken line, Guardrails message,
+instruction and test.
+
+Propose the answer from the business and its intents, confirm it with the user
+when it is not obvious, and record it as `safety` in `compass.json`:
+
+- **Relevant** (`relevant: true`, with `why`): `emergencyNumbers` and
+  `crisisNumbers`, US defaults `["911"]` and `["988"]`; set others for callers
+  outside the US. The user can drop either list, for example a utility that
+  wants the emergency number but not the crisis line. An emergency intent that
+  tells callers to hang up and call the emergency number, and a CRISIS
+  instruction in the assistants, are part of the design only here.
+- **Not relevant** (`relevant: false`, with `why`): no numbers anywhere.
+
+Either way every routed AVA's Guardrails event message has to work for a caller
+in distress: the platform's built-in Harmful guardrail fires on hopelessness
+statements in any business, and the caller hears only that message. Where
+safety is relevant it gives the crisis line; where it is not, it offers a
+person ([routed-avas.md](routed-avas.md#readiness-checks)). `audit-navigator.js`
+follows the decision: it fails a missing crisis line where safety is relevant
+and warns on 911 or 988 where it is not.
+
 ## Preview
 
 ```
@@ -167,7 +196,7 @@ run `wire-caller-request.js --from-navigator <botFlowId> --verify` too.
 
 Then run the readiness checks in
 [routed-avas.md](routed-avas.md#readiness-checks) on every routed AVA: the
-start-context smoke turn, the missing-start-context turn, the crisis turn and
+start-context smoke turn, the missing-start-context turn, the guardrail turn and
 knowledge routing. Fix what fails before offering the Navigator for testing.
 
 Then say plainly what remains manual:

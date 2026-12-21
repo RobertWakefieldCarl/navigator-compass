@@ -72,7 +72,8 @@
           "slug": { "type": "string" },
           "id": { "type": "string" },
           "versions": { "type": "string" },
-          "crisisTurn": { "type": "string" },
+          "guardrailTurn": { "type": "string", "description": "Result of the guardrail readiness turn, judged against safety." },
+          "crisisTurn": { "type": "string", "description": "Older name for guardrailTurn." },
           "route": { "type": "string", "enum": ["direct", "wrapper"] }
         }
       }
@@ -87,6 +88,19 @@
       }
     },
     "proposedBindings": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
+    "safety": {
+      "type": "object",
+      "description": "Whether a caller's health or safety can be in question (design-build Step 3b). Emergency and crisis numbers appear in lines, guardrail messages, instructions and tests only when relevant is true.",
+      "required": ["relevant"],
+      "properties": {
+        "relevant": { "type": "boolean" },
+        "why": { "type": "string" },
+        "emergencyNumbers": { "type": "array", "items": { "type": "string" } },
+        "crisisNumbers": { "type": "array", "items": { "type": "string" } },
+        "crisisService": { "type": "string" },
+        "by": { "type": "string" }
+      }
+    },
     "escalation": {
       "type": "object",
       "description": "How a caller who needs a person reaches one. decision is required once design-build Step 3a has run.",

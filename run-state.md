@@ -46,7 +46,7 @@ actually produced; absent means "not run yet", which is different from empty.
 ```json
 {
   "schemaVersion": 2,
-  "skillVersion": "1.4.0",
+  "skillVersion": "1.4.1",
   "name": "Acme Front Door",
   "slug": "acme-front-door",
   "language": "en-US",
@@ -75,6 +75,7 @@ actually produced; absent means "not run yet", which is different from empty.
   ],
   "cca": {"schemaId": "...", "schemaName": "AcmeContext", "decision": "accepted-with-reword", "created": false},
   "proposedBindings": {"billing-assistant": ["caller_request", "account_number"]},
+  "safety": {"relevant": false, "why": "billing and account help; no caller health or safety at stake", "by": "user"},
   "escalation": {
     "decision": "wrappers",
     "queue": {"id": "...", "name": "Acme Billing", "createdByRun": true},
@@ -107,6 +108,20 @@ How a caller who needs a person reaches one: `decision` from design-build Step
 3a (`wrappers`, `inbound-transfer`, `existing-destinations` or
 `accept-disconnect`), the queue and whether the run created it, the wrap-up code
 catalogue, and each wrapper flow. `ensure-queue.js` writes `queue`.
+
+### `safety`
+
+Whether a caller's health or safety can be in question, from design-build Step
+3b: `relevant`, `why`, and when relevant the `emergencyNumbers` and
+`crisisNumbers` (US defaults `["911"]` and `["988"]`) and optionally
+`crisisService`. When `relevant` is false, no emergency or crisis number
+appears in any line, Guardrails message, instruction or test.
+`audit-navigator.js`, the guardrail turn, and the interrogator's `safety`
+config all read it. A healthcare run looks like:
+
+```json
+"safety": {"relevant": true, "why": "hospital system; callers may describe symptoms", "emergencyNumbers": ["911"], "crisisNumbers": ["988"], "by": "user"}
+```
 
 ### `builds`
 

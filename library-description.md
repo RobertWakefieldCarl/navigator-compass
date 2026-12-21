@@ -39,8 +39,9 @@ one run-state file that lets a user stop after any mode and resume later.
   the draft before build (`interrogate`).
 - Gated changes to the published Navigator (greeting, reprompts, wiring, caller words, repins,
   routes, knowledge fallback) with a diff and a rollback file.
-- Empathy, comfort-statement and voice passes plus crisis-safe readiness checks on every routed
-  AVA (`tune`).
+- Empathy, comfort-statement and voice passes plus readiness checks on every routed AVA
+  (`tune`). Emergency and crisis numbers such as 911 and 988 are used only where a caller's health
+  or safety can be in question: healthcare, utilities and similar businesses.
 - A symptom-to-fix audit of a live Navigator (`diagnose`) and a report of what real calls did
   (`monitor`).
 - A demo page, call video, digital replay video, transcript, bundle and mock data sheet (`demo`),

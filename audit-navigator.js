@@ -5,15 +5,22 @@
 // one, offline) and reports every failure a real run hit: a greeting that asks a second question,
 // silent retries, unwired branches, caller words that never reach the assistant, speak-only intents
 // that promise a person and hang up, AVA pins left behind by tuning, unpublished saves, nested
-// Navigators, routed AVAs whose Guardrails message lacks 988, and escalation that ends the call.
+// Navigators, escalation that ends the call, and emergency and crisis numbers that do not match
+// the run's safety decision.
 //
-//   node audit-navigator.js --config <file>                                   offline, configuration only
-//   node audit-navigator.js --flow <id|name> [--deep] [--navigator <dir>] [--out <file>]
+//   node audit-navigator.js --config <file> [--safety relevant|none]          offline, configuration only
+//   node audit-navigator.js --flow <id|name> [--deep] [--navigator <dir>] [--safety relevant|none] [--out <file>]
 //
 // --deep also exports each destination bot flow and the inbound call flow (YAML) to check the
 // wrapper's caller_request binding and Transfer to ACD. --navigator reads compass.json for routed
-// AVAs and the escalation decision, and writes the report to <dir>/audit/. Exit code 1 when any
-// check fails. Fixes that need no wording are written as an ops file for navigator-flow.js patch.
+// AVAs and the escalation and safety decisions, and writes the report to <dir>/audit/. Exit code 1
+// when any check fails. Fixes that need no wording are written as an ops file for navigator-flow.js
+// patch.
+//
+// Emergency and crisis numbers (911, 988) belong only where a caller's health or safety can be in
+// question (design-build Step 3b, compass.json safety). Where it can, every routed AVA's Guardrails
+// message must give the crisis line; where it cannot, any 911 or 988 in a Guardrails message or a
+// Navigator line is flagged. --safety overrides compass.json; with neither, numbers are not checked.
 
 const fs = require('fs');
 const path = require('path');
@@ -23,12 +30,27 @@ const nav = require('./navigator-config.js');
 const compassState = require('./compass-state.js');
 
 const args = parseArgs(process.argv.slice(2));
-const HAS_988 = /\b9\s?8\s?8\b/;
 const findings = [];
 const add = (severity, id, message, fix) => findings.push({ severity, id, message, fix: fix || null });
 const suggestedOps = [];
 
-function configChecks(config, compass) {
+const US_EMERGENCY = ['911'];
+const US_CRISIS = ['988'];
+const numberPattern = (n) => new RegExp(`(^|\\D)${String(n).replace(/\D/g, '').split('').join('[\\s.-]?')}(?!\\d)`);
+const mentions = (text, numbers) => numbers.filter((n) => text && numberPattern(n).test(text));
+
+// relevant is true, false, or null when the run has not decided.
+function safetyPolicy(compass) {
+  const rec = (compass && compass.safety) || {};
+  const flag = args.safety && args.safety !== true ? String(args.safety).toLowerCase() : null;
+  if (flag && !['relevant', 'none'].includes(flag)) throw new Error('--safety takes relevant or none');
+  const relevant = flag ? flag === 'relevant' : typeof rec.relevant === 'boolean' ? rec.relevant : null;
+  const emergency = Array.isArray(rec.emergencyNumbers) ? rec.emergencyNumbers : US_EMERGENCY;
+  const crisis = Array.isArray(rec.crisisNumbers) ? rec.crisisNumbers : US_CRISIS;
+  return { relevant, emergency, crisis, any: [...new Set([...US_EMERGENCY, ...US_CRISIS, ...emergency, ...crisis])] };
+}
+
+function configChecks(config, compass, safety) {
   const s = nav.summarize(config);
   const v = nav.view(config);
   const { errors, warnings } = nav.check(config);
@@ -83,6 +105,15 @@ function configChecks(config, compass) {
   if (directEnds.length && decision !== 'accept-disconnect') {
     add('warn', 'escalation-direct', `${directEnds.length} intent${directEnds.length === 1 ? '' : 's'} call an AVA directly and then exit. When that AVA escalates, the call returns to the inbound call flow, which by default disconnects.`, 'Decide escalation (design-build.md Step 3a): wrappers with Transfer to ACD, a transfer in the inbound flow, or record accept-disconnect.');
   }
+
+  if (safety.relevant === false) {
+    const lines = [
+      ...(s.greeting && s.greeting.text ? [{ where: 'greeting', text: s.greeting.text }] : []),
+      ...s.routes.filter((r) => r.type === 'speak' && r.text).map((r) => ({ where: r.intent, text: r.text })),
+    ];
+    const hits = lines.filter((l) => mentions(l.text, safety.any).length);
+    if (hits.length) add('warn', 'safety-numbers', `The run recorded that callers' health or safety is not in question, but the Navigator says ${[...new Set(hits.flatMap((h) => mentions(h.text, safety.any)))].join(' or ')}: ${hits.slice(0, 4).map((h) => `${h.where} ("${h.text.slice(0, 80)}")`).join('; ')}.`, 'Reword those lines without emergency or crisis numbers, or record safety as relevant if it is (design-build.md Step 3b).');
+  }
   return s;
 }
 
@@ -112,15 +143,26 @@ function startContextCheck(name, version, wordsPassed) {
   }
 }
 
-function guardrailCheck(name, version) {
+function guardrailCheck(name, version, safety) {
+  if (safety.relevant === null) return;
   const events = (version && version.definition && version.definition.events) || [];
   const g = events.find((e) => e.type === 'Guardrails');
-  if (!g) return add('warn', 'guardrail-988', `${name}: no Guardrails event message found on ${version ? version.version : 'any published version'}.`);
-  const missing = [g.message, g.violationThresholdCrossedMessage].filter((m) => m && !HAS_988.test(m));
-  if (missing.length) add('fail', 'guardrail-988', `${name} ${version.version}: the Guardrails message a caller in crisis hears does not mention 988 ("${String(missing[0]).slice(0, 120)}").`, 'routed-avas.md, the crisis turn: put 988 in the Guardrails event message and threshold message.');
+  if (!g) return add('warn', 'guardrail-message', `${name}: no Guardrails event message found on ${version ? version.version : 'any published version'}, so a caller who trips the built-in Harmful guardrail hears the platform default.`, 'routed-avas.md, the guardrail turn.');
+  const messages = [
+    { label: 'Guardrails message', text: g.message },
+    { label: 'threshold message', text: g.violationThresholdCrossedMessage },
+  ].filter((m) => m.text);
+  if (safety.relevant) {
+    if (!safety.crisis.length) return;
+    const missing = messages.filter((m) => !mentions(m.text, safety.crisis).length);
+    if (missing.length) add('fail', 'guardrail-crisis', `${name} ${version.version}: the ${missing.map((m) => m.label).join(' and ')} a caller in crisis can hear ${missing.length === 1 ? 'does' : 'do'} not give the crisis line (${safety.crisis.join(' or ')}): "${String(missing[0].text).slice(0, 120)}".`, 'routed-avas.md, the guardrail turn: put the crisis line in the Guardrails message and the threshold message.');
+  } else {
+    const hits = messages.map((m) => ({ ...m, named: mentions(m.text, safety.any) })).filter((m) => m.named.length);
+    if (hits.length) add('warn', 'safety-numbers', `${name} ${version.version}: ${hits.map((m) => `the ${m.label} gives ${m.named.join(' and ')}`).join('; ')}, but the run recorded that callers' health or safety is not in question.`, 'routed-avas.md, the guardrail turn: use the message that offers a person, or record safety as relevant if it is (design-build.md Step 3b).');
+  }
 }
 
-async function liveChecks(client, flow, version, config, s, compass) {
+async function liveChecks(client, flow, version, config, s, compass, safety) {
   try {
     const latest = await architect.latestConfig(client, flow.id);
     if (JSON.stringify(nav.summarize(latest).paths) !== JSON.stringify(s.paths) || JSON.stringify(nav.summarize(latest).greeting) !== JSON.stringify(s.greeting)) {
@@ -139,7 +181,7 @@ async function liveChecks(client, flow, version, config, s, compass) {
       add('fail', 'pin-behind', `${a.name} is pinned at ${a.version}, but ${latest} is the latest ProductionReady version, so callers do not get the tuned assistant.`, 'routed-avas.md, repinning: navigator-flow.js pins then patch and publish.');
       repin[a.id] = latest;
     }
-    guardrailCheck(a.name, v);
+    guardrailCheck(a.name, v, safety);
     startContextCheck(a.name, v, s.routes.some((r) => r.avaId === a.id && r.callerWords));
   }
   if (Object.keys(repin).length) suggestedOps.push({ op: 'repin', avas: repin });
@@ -205,10 +247,10 @@ async function liveChecks(client, flow, version, config, s, compass) {
     if (s.directAvas.some((a) => a.id === id)) continue;
     try {
       const { agent, version: v } = await avaById(client, cache, id);
-      guardrailCheck(agent.name, v);
+      guardrailCheck(agent.name, v, safety);
       startContextCheck(agent.name, v, wordsTo.has(id) ? wordsTo.get(id) : undefined);
     } catch (e) {
-      add('warn', 'guardrail-988', `AVA ${id} could not be read: ${describeError(e)}.`);
+      add('warn', 'ava-unreadable', `AVA ${id} could not be read: ${describeError(e)}.`);
     }
   }
   return { inbound };
@@ -232,9 +274,11 @@ async function liveChecks(client, flow, version, config, s, compass) {
     flow = await architect.resolveFlow(client, args.flow, 'BOT');
     ({ version, config } = await architect.publishedConfig(client, flow.id));
   }
-  const s = configChecks(config, compass);
+  const safety = safetyPolicy(compass);
+  if (safety.relevant === null) add('info', 'safety-undecided', 'Emergency and crisis numbers were not checked: the run has not recorded whether callers\' health or safety can be in question.', 'Decide it (design-build.md Step 3b) and record safety in compass.json, or pass --safety relevant|none.');
+  const s = configChecks(config, compass, safety);
   let live = {};
-  if (client) live = await liveChecks(client, flow, version, config, s, compass);
+  if (client) live = await liveChecks(client, flow, version, config, s, compass, safety);
 
   const order = { fail: 0, warn: 1, info: 2 };
   findings.sort((a, b) => order[a.severity] - order[b.severity]);
@@ -247,7 +291,7 @@ async function liveChecks(client, flow, version, config, s, compass) {
   }
   if (!findings.length) console.log('no findings');
 
-  const report = { navigator: config.name, flowId: flow && flow.id, publishedVersion: version, auditedAt: new Date().toISOString(), deep: !!args.deep, counts, findings, suggestedOps };
+  const report = { navigator: config.name, flowId: flow && flow.id, publishedVersion: version, auditedAt: new Date().toISOString(), deep: !!args.deep, safety: { relevant: safety.relevant, emergencyNumbers: safety.relevant ? safety.emergency : [], crisisNumbers: safety.relevant ? safety.crisis : [] }, counts, findings, suggestedOps };
   let out = args.out && args.out !== true ? path.resolve(args.out) : null;
   if (!out && args.navigator && args.navigator !== true) out = path.join(path.resolve(args.navigator), 'audit', `${slugify(config.name)}${version ? `.v${version}` : ''}.audit.json`);
   if (out) {

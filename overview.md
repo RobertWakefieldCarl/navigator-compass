@@ -50,8 +50,9 @@ no `_meta.cca_bound` or a CCA field sits in no group.
 3. **Write the narrative** from the sources, not from memory:
    - assistant steps and limits from each AVA's role, instructions and tools;
    - handoff conditions from its Escalation instruction;
-   - safety from the Guardrails event message, custom guardrails and CRISIS
-     instruction;
+   - safety from the Guardrails event message and custom guardrails, plus the
+     CRISIS instruction and emergency numbers only where the run's `safety`
+     decision says caller safety is in question;
    - knowledge from the knowledge base import reports;
    - testing from the interrogator findings, empathy results
      (`modes.tune.empathy`) and the demo journeys.

@@ -16,7 +16,7 @@ description: >-
   monitor or remove a Navigator, front door or intent router, or asks which
   flows and assets a Navigator should route to.
 metadata:
-  version: "1.4.0"
+  version: "1.4.1"
 compatibility: >-
   user-ava-harness MCP with Genesys Cloud client credentials and AVA_HABITAT.
   Node.js 22+ for the bundled scripts. Python 3.9+ for interrogate. Playwright,
@@ -111,7 +111,7 @@ Offer exactly these, in this order, with the one-line summaries below:
 | `discover` | Inventory the org's call flows, bot flows, Guides, AVAs and queues; map today's routing; shortlist routing destinations | [discover.md](discover.md) |
 | `intents` | Source the intent list from assets, an existing bot flow, a document, or the company website | [intent-sources.md](intent-sources.md) |
 | `slots` | Design CCA-backed slots and post-intent disambiguation; emit the Architect build sheet | [slots.md](slots.md) |
-| `design` | Assemble the draft, decide escalation, and preview it | [design-build.md](design-build.md) |
+| `design` | Assemble the draft, decide escalation and caller safety, and preview it | [design-build.md](design-build.md) |
 | `interrogate` | Stress-test the intent design and report accuracy, on the draft before build or on the live Navigator | [interrogate.md](interrogate.md) |
 | `build` | Confirm the draft, build the two flows, audit them; or change a published Navigator in place | [design-build.md](design-build.md) |
 | `tune` | Run empathy, comfort and voice tuning across every routed AVA, repin the Navigator, then the readiness checks | [tune.md](tune.md) |
@@ -158,10 +158,14 @@ These hold in every mode.
   can be added later; they can never be removed, renamed or retyped. Bind
   deliberately, and add with `bind-start-context.js`
   ([routed-avas.md](routed-avas.md)).
-- **Every routed AVA's Guardrails message must be crisis-safe.** The
-  platform's built-in Harmful guardrail intercepts hopelessness statements and
-  the caller hears only that message. See
-  [routed-avas.md](routed-avas.md#readiness-checks).
+- **Emergency and crisis numbers only where caller safety is in question.**
+  911, 988 and any crisis instruction or test belong in a Navigator and its
+  assistants only for healthcare, utilities, or another business where a
+  caller's health or safety can be at stake. Decide it in design-build Step 3b
+  and record it as `safety`. Either way, every routed AVA's Guardrails message
+  must work for a caller in distress: the built-in Harmful guardrail intercepts
+  hopelessness statements in any business and the caller hears only that
+  message. See [routed-avas.md](routed-avas.md#readiness-checks).
 - **Treat flow outcomes as permanent.** The Platform API has no delete for
   them. Confirm before creating any.
 - **Decide escalation before build.** Every Navigator answers "how does a
@@ -277,7 +281,7 @@ Cursor MCP config (`gc.js`, `mcp-credentials.js`, `genesys-client.js`,
 | `wrapper-plans.js --spec wrappers.json` | Writes one `ava-bot-flow-builder` plan per wrapper from a single spec |
 | `wire-caller-request.js --from-navigator <id\|name> [--apply] [--verify]` | Passes the caller's words through each wrapper into its AVA's `caller_request` |
 | `navigator-flow.js read\|show\|pins\|patch\|publish\|rollback` | Reads a published Navigator's configuration, patches it with ops (greeting, reprompts, wiring, caller words, repin, route, knowledge swap or fallback), and publishes with a diff and a rollback file |
-| `audit-navigator.js --flow <id\|name> [--deep] [--navigator <dir>]` | Post-build and diagnose checks on a live or saved Navigator; writes the fix ops it can |
+| `audit-navigator.js --flow <id\|name> [--deep] [--navigator <dir>] [--safety relevant\|none]` | Post-build and diagnose checks on a live or saved Navigator, including emergency and crisis numbers against the safety decision; writes the fix ops it can |
 | `monitor-navigator.js --navigator <dir> [--days n] [--wrappers]` | Session outcomes, intents picked and unmatched caller words from analytics |
 | `mock-sheet.js --navigator <dir>` | The presenter's sheet of mock inputs and what each returns, per routed assistant |
 | `teardown.js --navigator <dir> [--include-inferred] [--apply]` | Plans and, with `--apply`, deletes what the run created, in dependency order |

@@ -1,12 +1,15 @@
 # Interrogate
 
-Mode `interrogate`. Stress-tests the intent design and reports accuracy.
+Mode `interrogate`. Stress-tests the intent design on the draft and, after the
+build, assesses the deployed front door end to end: inbound flow, Navigator,
+wrappers, AVAs, knowledge fallback and live turns, with one PASS, FAIL or
+INCOMPLETE verdict.
 
-**`ava-navigator-interrogator` is the source of truth** for everything
-mechanical: generator and classifier sub-agent prompts, the run folder layout,
-`validate_test_set.py`, `prepare_blind.py`, `score.py`, triage rules, the
-stopping rule, and the report. Read its SKILL.md and reference files and follow
-them exactly. Do not reimplement scoring or re-derive the defaults.
+**`ava-navigator-interrogator` (2.0) is the source of truth** for everything
+mechanical: generator, classifier and caller sub-agent prompts, the run folder
+layout, every script, triage rules, the stopping rule, the layered verdict and
+the report. Read its SKILL.md and reference files and follow them exactly. Do
+not reimplement scoring or re-derive the defaults.
 
 This file covers only what Navigator Compass adds: deciding **when** fixes get
 applied, and wiring the result back into the rest of the workflow.
@@ -21,9 +24,32 @@ the build, it is a new pair of flows, because `build_navigator` never updates
 the live ones ([design-build.md](design-build.md#rebuilding-later)).
 
 Point the interrogator at the draft's intents as the intent definitions and
-name the draft version in the run folder (`draft-v2`). After the build, one
-short confirmation round against the deployed category is enough, unless
-the build changed something.
+name the draft version in the run folder (`draft-v2`). Generate out-of-scope
+rows and, when the CCA schema exists, expected attributes and abuse probes
+from the start; set `holdout_fraction` so the final draft is checked on
+utterances tuning never saw.
+
+## After the build: the end-to-end pass
+
+Add the built version as a new round in the same run folder and run the
+interrogator's deployed, handoff and live steps against it (its SKILL.md steps
+3, 10 and 11). The deployed audit traces every intent path to where callers
+actually land; when its DRIFT-INTENTS check passes, set `predictions_from` to
+the converged draft instead of classifying again. The handoff step starts each
+routed AVA with exactly the Start Context the Navigator captured and checks
+pickup, misroutes and, only where caller safety is in question, the crisis line
+and emergency number.
+
+The interrogator defaults to 911 and 988 for those safety cases. Before its
+handoff step, write the run's `safety` decision (design-build Step 3b) into
+`safety` in `interrogator.json`: the run's numbers when `relevant` is true, and
+`"emergency_numbers": [], "crisis_numbers": []` when it is false. An empty list
+turns that check off, so a retailer is never marked down for leaving out 988.
+
+`audit-navigator.js` stays the build-side check that can emit patch ops for
+`navigator-flow.js`. The interrogator's audit is the independent, read-only
+verdict for the report. They overlap on purpose; when they disagree, find out
+why before shipping.
 
 ## Real caller phrasings from monitoring
 
@@ -31,8 +57,10 @@ Once the Navigator has taken calls, `monitor-navigator.js` writes
 `unmatched.json`: what callers actually said that matched nothing or needed a
 clarifying question ([monitor.md](monitor.md)). Use it as an extra phrasing set.
 Label each utterance with the intent the caller meant before blinding; the ones
-that fit no intent are out-of-scope probes, not misses. Never paste them into
-descriptions or example phrases.
+that fit no intent are out-of-scope rows (`labeled/parts/<lang>-oos-*.jsonl`),
+not misses. Never paste them into descriptions or example phrases. For a
+direct comparison of the simulated and live classifier on the same turns, use
+the interrogator's `live_turns.py` instead.
 
 Two mechanics to get right when driving it:
 
@@ -114,18 +142,22 @@ deployed classifier sees. **No available tool calls the Genesys runtime
 classifier.** Say so in every handoff, every time, including when the score is
 excellent.
 
-What a high score does not cover: the live classifier's own behaviour, whether
-routing actually reaches the asset, CCA fill from real speech, the greeting
-sequence, and anything a caller hears. Recommend live calls once a phone number
-is attached, offer [diagnose.md](diagnose.md) for what to listen for, and
+A high classification score alone does not cover whether routing reaches the
+asset, the greeting sequence, or what the AVA does with the handoff; the
+interrogator's deployed and handoff layers do, so report which layers ran. Even
+with every layer run, nothing covers real speech recognition or the audio a
+caller hears, and only the live layer reflects the runtime classifier.
+Recommend live calls once a phone number is attached, offer
+[diagnose.md](diagnose.md) for what to listen for, and
 [monitor.md](monitor.md) to read what real calls did.
 
 ## Closing out
 
 Record the round, verdict and report path in `compass.json`
 ([run-state.md](run-state.md)), with `utterances`, `correct` and
-`routedCorrect` as counts from the score output. Give the report path and lead
-with the verdict, quoting counts ("658 of 660") alongside any percentage.
+`routedCorrect` as counts from the score output, and `endToEnd` (`pass`,
+`fail` or `incomplete`) from `summary-<round>.json`. Give the report path and
+lead with the verdict, quoting counts ("658 of 660") alongside any percentage.
 
 Then name what is still outstanding, separating intent-design items from
 everything else — phone number attachment, manual Architect work, CCA import.
