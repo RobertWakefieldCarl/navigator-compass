@@ -46,7 +46,7 @@ actually produced; absent means "not run yet", which is different from empty.
 ```json
 {
   "schemaVersion": 2,
-  "skillVersion": "1.4.1",
+  "skillVersion": "1.4.2",
   "name": "Acme Front Door",
   "slug": "acme-front-door",
   "language": "en-US",

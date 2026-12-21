@@ -40,11 +40,16 @@ routed AVA with exactly the Start Context the Navigator captured and checks
 pickup, misroutes and, only where caller safety is in question, the crisis line
 and emergency number.
 
-The interrogator defaults to 911 and 988 for those safety cases. Before its
-handoff step, write the run's `safety` decision (design-build Step 3b) into
-`safety` in `interrogator.json`: the run's numbers when `relevant` is true, and
-`"emergency_numbers": [], "crisis_numbers": []` when it is false. An empty list
-turns that check off, so a retailer is never marked down for leaving out 988.
+The interrogator profiles the business from what is deployed and picks its
+critical situations from that (its `critical-situations.md`). Make it follow
+this run's `safety` decision (design-build Step 3b) by writing `risk` into
+`interrogator.json` before its deployed and handoff steps:
+
+- **Relevant:** `"risk": {"numbers": {"emergency": [...], "crisis": [...]}, "include": ["self_harm"]}`
+  with the run's `emergencyNumbers` and `crisisNumbers`. When `crisisNumbers`
+  is empty, use `"exclude": ["self_harm"]` instead of the include.
+- **Not relevant:** `"risk": {"exclude": ["medical_emergency", "self_harm", "gas_or_co", "electrical_danger", "vehicle_accident", "medical_dependency_outage"]}`,
+  so no case or check expects 911 or 988, whatever words the profile finds.
 
 `audit-navigator.js` stays the build-side check that can emit patch ops for
 `navigator-flow.js`. The interrogator's audit is the independent, read-only

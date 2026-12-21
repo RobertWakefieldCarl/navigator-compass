@@ -16,7 +16,7 @@ description: >-
   monitor or remove a Navigator, front door or intent router, or asks which
   flows and assets a Navigator should route to.
 metadata:
-  version: "1.4.1"
+  version: "1.4.2"
 compatibility: >-
   user-ava-harness MCP with Genesys Cloud client credentials and AVA_HABITAT.
   Node.js 22+ for the bundled scripts. Python 3.9+ for interrogate. Playwright,

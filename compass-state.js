@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 
 const SCHEMA_VERSION = 2;
-const SKILL_VERSION = '1.4.1';
+const SKILL_VERSION = '1.4.2';
 const SCHEMA = JSON.parse(fs.readFileSync(path.join(__dirname, 'compass.schema.json'), 'utf8'));
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
